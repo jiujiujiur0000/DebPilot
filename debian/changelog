@@ -1,3 +1,10 @@
+debpilot (0.4.4-1) unstable; urgency=medium
+
+  * Simplify empty/welcome page copy to clean "DebPilot" heading and concise
+    one-line prompt across all 10 locales.
+
+ -- ren_pingjing <1458858779@qq.com>  Wed, 02 Dec 2026 17:55:00 +0800
+
 debpilot (0.4.3-1) unstable; urgency=medium
 
   * Replace bright green default-handler badge with a subtle neutral pill badge,

@@ -40,7 +40,7 @@ except (ImportError, ValueError):
     GioUnix = None
 
 
-APP_VERSION = "0.4.3"
+APP_VERSION = "0.4.4"
 APP_ID = "dev.debpilot.DebPilot"
 DESKTOP_ID = f"{APP_ID}.desktop"
 DEB_MIME_TYPES = ("application/vnd.debian.binary-package", "application/x-deb")
@@ -1230,13 +1230,8 @@ class DebInstallerWindow(Adw.ApplicationWindow):
         empty_icon = "debpilot" if self._has_theme_icon("debpilot") else "package-x-generic"
         empty_page = Adw.StatusPage(
             icon_name=empty_icon,
-            title=_("DebPilot · APT Installer"),
-            description=esc(
-                _(
-                    "Choose a .deb package or drag and drop it into this window.\n"
-                    "Powered directly by native apt with dependency analysis, debconf dialogs, and one-click recovery."
-                )
-            ),
+            title="DebPilot",
+            description=esc(_("Choose or drop a .deb file here to install.")),
         )
         choose_btn = Gtk.Button(label=_("Choose .deb File…"), halign=Gtk.Align.CENTER)
         choose_btn.add_css_class("pill")

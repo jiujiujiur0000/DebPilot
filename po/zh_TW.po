@@ -16,360 +16,351 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
-#: bin/debpilot:251 bin/debpilot:691 bin/debpilot:692 bin/debpilot:1552
+#: bin/debpilot:269 bin/debpilot:709 bin/debpilot:710 bin/debpilot:1565
 #: bin/debpilot-cli:75
 msgid "Unknown"
 msgstr "未知"
 
-#: bin/debpilot:655 bin/debpilot:656
+#: bin/debpilot:673 bin/debpilot:674
 msgid "No summary"
 msgstr "無簡介"
 
-#: bin/debpilot:679
+#: bin/debpilot:697
 #, python-brace-format
 msgid "File not found: {path}"
 msgstr "找不到檔案: {path}"
 
-#: bin/debpilot:683
+#: bin/debpilot:701
 msgid "Not a valid .deb package archive"
 msgstr "不是有效的 .deb 套件封存檔"
 
-#: bin/debpilot:689
+#: bin/debpilot:707
 msgid "Unable to read package name (empty Package field)"
 msgstr "無法讀取套件名稱（Package 欄位為空）"
 
-#: bin/debpilot:693
+#: bin/debpilot:711
 msgid "Not provided"
 msgstr "未提供"
 
-#: bin/debpilot:789 libexec/debpilot-root-helper:139
+#: bin/debpilot:807 libexec/debpilot-root-helper:139
 msgid "Package Configuration"
 msgstr "套件設定"
 
-#: bin/debpilot:803
+#: bin/debpilot:821
 msgid "Back / Cancel"
 msgstr "返回 / 取消"
 
-#: bin/debpilot:807
+#: bin/debpilot:825
 msgid "OK"
 msgstr "確定"
 
-#: bin/debpilot:858
+#: bin/debpilot:876
 msgid "Yes / Accept"
 msgstr "是 / 同意"
 
-#: bin/debpilot:859
+#: bin/debpilot:877
 msgid "No / Decline"
 msgstr "否 / 拒絕"
 
-#: bin/debpilot:1004
+#: bin/debpilot:1022
 msgid "Follow system"
 msgstr "跟隨系統"
 
-#: bin/debpilot:1005
+#: bin/debpilot:1023
 msgid "Light"
 msgstr "淺色"
 
-#: bin/debpilot:1006
+#: bin/debpilot:1024
 msgid "Dark"
 msgstr "深色"
 
-#: bin/debpilot:1030
+#: bin/debpilot:1048
 msgid "Appearance"
 msgstr "外觀主題"
 
-#: bin/debpilot:1077
+#: bin/debpilot:1095
 msgid "Refresh APT sources"
 msgstr "安裝前重新整理軟體來源"
 
-#: bin/debpilot:1077
+#: bin/debpilot:1095
 msgid "Run apt update before installing"
 msgstr "安裝前先執行 apt update"
 
-#: bin/debpilot:1100
+#: bin/debpilot:1118
 msgid "Default .deb handler"
 msgstr "預設 .deb 開啟程式"
 
-#: bin/debpilot:1105
+#: bin/debpilot:1124
 msgid "Active"
 msgstr "已設為預設"
 
-#: bin/debpilot:1112
+#: bin/debpilot:1129
 msgid "Set Default"
 msgstr "設為預設"
 
-#: bin/debpilot:1117
+#: bin/debpilot:1134
 msgid "Not registered"
 msgstr "未註冊"
 
-#: bin/debpilot:1133
+#: bin/debpilot:1151
 msgid "About DebPilot"
 msgstr "關於 DebPilot"
 
-#: bin/debpilot:1149
+#: bin/debpilot:1167
 msgid "Open another .deb file"
 msgstr "開啟其他 .deb 檔案"
 
-#: bin/debpilot:1157
+#: bin/debpilot:1175
 msgid "Menu"
 msgstr "選單"
 
-#: bin/debpilot:1180
+#: bin/debpilot:1198
 msgid "DebPilot is not currently the default handler for .deb files"
 msgstr "目前 DebPilot 尚未設為 .deb 檔案的預設開啟程式"
 
-#: bin/debpilot:1188
+#: bin/debpilot:1206
 msgid "Set as Default"
 msgstr "設為預設"
 
-#: bin/debpilot:1195
+#: bin/debpilot:1213
 msgid "Do not ask again"
 msgstr "不再提示"
 
-#: bin/debpilot:1215
-msgid "DebPilot · APT Installer"
-msgstr "DebPilot · APT 安裝器"
+#: bin/debpilot:1234
+msgid "Choose or drop a .deb file here to install."
+msgstr "選擇或拖放 .deb 檔案至此視窗即可安裝。"
 
-#: bin/debpilot:1218
-msgid ""
-"Choose a .deb package or drag and drop it into this window.\n"
-"Powered directly by native apt with dependency analysis, debconf dialogs, "
-"and one-click recovery."
-msgstr ""
-"選擇或拖放 .deb 套件至此視窗。\n"
-"直接呼叫原生 apt 安裝，支援相依性分析、互動設定與一鍵修復。"
-
-#: bin/debpilot:1223
+#: bin/debpilot:1236
 msgid "Choose .deb File…"
 msgstr "選擇 .deb 檔案…"
 
-#: bin/debpilot:1233
+#: bin/debpilot:1246
 msgid "Unable to Read Package"
 msgstr "無法讀取套件"
 
-#: bin/debpilot:1236
+#: bin/debpilot:1249
 msgid "Open Another File…"
 msgstr "開啟其他檔案…"
 
-#: bin/debpilot:1274 bin/debpilot:1566
+#: bin/debpilot:1287 bin/debpilot:1579
 msgid "Install"
 msgstr "安裝"
 
-#: bin/debpilot:1280 bin/debpilot:1570
+#: bin/debpilot:1293 bin/debpilot:1583
 msgid "Uninstall"
 msgstr "解除安裝"
 
-#: bin/debpilot:1299
+#: bin/debpilot:1312
 msgid "Package Information"
 msgstr "套件資訊"
 
-#: bin/debpilot:1300 bin/debpilot-cli:97
+#: bin/debpilot:1313 bin/debpilot-cli:97
 msgid "Version"
 msgstr "版本"
 
-#: bin/debpilot:1301 bin/debpilot-cli:98
+#: bin/debpilot:1314 bin/debpilot-cli:98
 msgid "Architecture"
 msgstr "架構"
 
-#: bin/debpilot:1302
+#: bin/debpilot:1315
 msgid "Size"
 msgstr "大小"
 
-#: bin/debpilot:1303
+#: bin/debpilot:1316
 msgid "Maintainer"
 msgstr "維護者"
 
-#: bin/debpilot:1304
+#: bin/debpilot:1317
 msgid "Package Path"
 msgstr "套件路徑"
 
-#: bin/debpilot:1310
+#: bin/debpilot:1323
 msgid "APT Dependency Analysis"
 msgstr "APT 相依性分析"
 
-#: bin/debpilot:1312 bin/debpilot:1511
+#: bin/debpilot:1325 bin/debpilot:1524
 msgid "Analyzing dependencies…"
 msgstr "正在分析相依關係…"
 
-#: bin/debpilot:1313 bin/debpilot:1512
+#: bin/debpilot:1326 bin/debpilot:1525
 msgid "Checking with apt-get --simulate"
 msgstr "正在使用 apt-get --simulate 檢查"
 
-#: bin/debpilot:1330
+#: bin/debpilot:1343
 msgid "Details"
 msgstr "詳細清單"
 
-#: bin/debpilot:1347
+#: bin/debpilot:1360
 msgid "Execution Log & Terminal Input"
 msgstr "執行記錄與終端機互動"
 
-#: bin/debpilot:1349
+#: bin/debpilot:1362
 msgid "APT Output Details"
 msgstr "APT 詳細輸出"
 
-#: bin/debpilot:1350
+#: bin/debpilot:1363
 msgid "Expand to view full output and interactive prompt bar"
 msgstr "展開檢視完整輸出與手動輸入列"
 
-#: bin/debpilot:1374
+#: bin/debpilot:1387
 msgid "Send input to background terminal (e.g. y / n / option), press Enter…"
 msgstr "傳送輸入至背景終端機（如 y / n / 選項），按 Enter 傳送…"
 
-#: bin/debpilot:1380
+#: bin/debpilot:1393
 msgid "Enter"
 msgstr "Enter"
 
-#: bin/debpilot:1385
+#: bin/debpilot:1398
 msgid "Send"
 msgstr "傳送"
 
-#: bin/debpilot:1423
+#: bin/debpilot:1436
 msgid "An operation is in progress, please wait"
 msgstr "操作正在進行中，請稍候"
 
-#: bin/debpilot:1429
+#: bin/debpilot:1442
 msgid "Please drop a .deb package file"
 msgstr "請拖放 .deb 格式的套件檔案"
 
-#: bin/debpilot:1435
+#: bin/debpilot:1448
 msgid "Choose .deb Package"
 msgstr "選擇 .deb 套件"
 
-#: bin/debpilot:1437
+#: bin/debpilot:1450
 msgid "Debian Packages (*.deb)"
 msgstr "Debian 套件 (*.deb)"
 
-#: bin/debpilot:1461
+#: bin/debpilot:1474
 #, python-brace-format
 msgid "Extracted package icon: /{path}"
 msgstr "已擷取套件內應用程式圖示: /{path}"
 
-#: bin/debpilot:1463
+#: bin/debpilot:1476
 msgid "Extracted application icon from package"
 msgstr "已擷取套件內應用程式圖示"
 
-#: bin/debpilot:1471
+#: bin/debpilot:1484
 #, python-brace-format
 msgid "Theme icon: {name}"
 msgstr "已辨識主題圖示: {name}"
 
-#: bin/debpilot:1486
+#: bin/debpilot:1499
 msgid "No standalone application icon found; showing default package icon"
 msgstr "找不到獨立應用程式圖示，顯示預設套件圖示"
 
-#: bin/debpilot:1493
+#: bin/debpilot:1506
 msgid "Not run yet"
 msgstr "尚未執行"
 
-#: bin/debpilot:1514
+#: bin/debpilot:1527
 msgid "Analyzing…"
 msgstr "分析中…"
 
-#: bin/debpilot:1539
+#: bin/debpilot:1552
 msgid "New Install"
 msgstr "全新安裝"
 
-#: bin/debpilot:1541
+#: bin/debpilot:1554
 #, python-brace-format
 msgid "Upgrade ({installed} → {version})"
 msgstr "可升級 ({installed} → {version})"
 
-#: bin/debpilot:1544
+#: bin/debpilot:1557
 msgid "Same Version Installed"
 msgstr "已安裝相同版本"
 
-#: bin/debpilot:1546
+#: bin/debpilot:1559
 #, python-brace-format
 msgid "Downgrade ({installed} → {version})"
 msgstr "降級版本 ({installed} → {version})"
 
-#: bin/debpilot:1549
+#: bin/debpilot:1562
 #, python-brace-format
 msgid "Broken / Partial ({status})"
 msgstr "異常/部分安裝 ({status})"
 
-#: bin/debpilot:1550
+#: bin/debpilot:1563
 msgid "Removed (Residual Config)"
 msgstr "已移除（保留設定檔）"
 
-#: bin/debpilot:1559 bin/debpilot:1564
+#: bin/debpilot:1572 bin/debpilot:1577
 msgid "Install Package"
 msgstr "安裝套件"
 
-#: bin/debpilot:1560
+#: bin/debpilot:1573
 msgid "Upgrade Package"
 msgstr "升級套件"
 
-#: bin/debpilot:1561
+#: bin/debpilot:1574
 msgid "Reinstall Package"
 msgstr "重新安裝"
 
-#: bin/debpilot:1562
+#: bin/debpilot:1575
 msgid "Downgrade Package"
 msgstr "降級安裝"
 
-#: bin/debpilot:1563
+#: bin/debpilot:1576
 msgid "Repair & Install"
 msgstr "修復並安裝"
 
-#: bin/debpilot:1570 bin/debpilot:1848
+#: bin/debpilot:1583 bin/debpilot:1861
 msgid "Purge Config"
 msgstr "清除設定"
 
-#: bin/debpilot:1576
+#: bin/debpilot:1589
 #, python-brace-format
 msgid "{version} (residual config from {installed})"
 msgstr "{version}（殘留 {installed} 的設定檔）"
 
-#: bin/debpilot:1580
+#: bin/debpilot:1593
 #, python-brace-format
 msgid "{version} (residual config files present)"
 msgstr "{version}（存在殘留設定檔）"
 
-#: bin/debpilot:1583
+#: bin/debpilot:1596
 #, python-brace-format
 msgid "{version} (installed: {installed})"
 msgstr "{version}（本機已安裝 {installed}）"
 
-#: bin/debpilot:1591
+#: bin/debpilot:1604
 #, python-brace-format
 msgid "Package {file_size}  /  Installed {inst_size}"
 msgstr "套件檔 {file_size}  /  安裝佔用 {inst_size}"
 
-#: bin/debpilot:1607
+#: bin/debpilot:1620
 msgid "Dependency simulation failed"
 msgstr "相依性預檢失敗"
 
-#: bin/debpilot:1608
+#: bin/debpilot:1621
 msgid "Expand for details, or try refreshing apt sources"
 msgstr "請展開下方詳情，或嘗試重新整理軟體來源後安裝"
 
-#: bin/debpilot:1609
+#: bin/debpilot:1622
 msgid "Unknown simulation error"
 msgstr "未知預檢錯誤"
 
-#: bin/debpilot:1613
+#: bin/debpilot:1626
 msgid "Previous dpkg run was interrupted and must be repaired first"
 msgstr "偵測到上次 dpkg 安裝被中斷，必須先修復才能繼續"
 
-#: bin/debpilot:1614 bin/debpilot:2082
+#: bin/debpilot:1627 bin/debpilot:2095
 msgid "Repair dpkg"
 msgstr "修復 dpkg"
 
-#: bin/debpilot:1619
+#: bin/debpilot:1632
 msgid "Dependency resolution failed; package index may be outdated"
 msgstr "相依性解析失敗，本地 apt 套件索引可能已過期"
 
-#: bin/debpilot:1620
+#: bin/debpilot:1633
 msgid "Update & Install"
 msgstr "更新來源並安裝"
 
-#: bin/debpilot:1628
+#: bin/debpilot:1641
 #, python-brace-format
 msgid "{count} new dependencies"
 msgstr "需新安裝 {count} 個相依套件"
 
-#: bin/debpilot:1629
+#: bin/debpilot:1642
 msgid ""
 "Packages to be installed:\n"
 "  "
@@ -377,12 +368,12 @@ msgstr ""
 "將安裝以下套件:\n"
 "  "
 
-#: bin/debpilot:1631
+#: bin/debpilot:1644
 #, python-brace-format
 msgid "{count} packages to upgrade"
 msgstr "將升級 {count} 個套件"
 
-#: bin/debpilot:1632
+#: bin/debpilot:1645
 msgid ""
 "Packages to be upgraded:\n"
 "  "
@@ -390,12 +381,12 @@ msgstr ""
 "將升級以下套件:\n"
 "  "
 
-#: bin/debpilot:1634
+#: bin/debpilot:1647
 #, python-brace-format
 msgid "{count} conflicting packages to remove"
 msgstr "警告: 將移除 {count} 個衝突套件"
 
-#: bin/debpilot:1635
+#: bin/debpilot:1648
 msgid ""
 "⚠ Conflicting packages to be removed:\n"
 "  "
@@ -403,61 +394,61 @@ msgstr ""
 "⚠ 將移除以下衝突套件:\n"
 "  "
 
-#: bin/debpilot:1638
+#: bin/debpilot:1651
 msgid "All dependencies satisfied"
 msgstr "所有相依性已滿足"
 
-#: bin/debpilot:1639
+#: bin/debpilot:1652
 msgid "No additional packages required"
 msgstr "無需額外安裝其他套件"
 
-#: bin/debpilot:1641
+#: bin/debpilot:1654
 #, python-brace-format
 msgid "Declared dependencies: {deps}"
 msgstr "套件宣告相依性: {deps}"
 
-#: bin/debpilot:1641
+#: bin/debpilot:1654
 msgid "None"
 msgstr "無"
 
-#: bin/debpilot:1645
+#: bin/debpilot:1658
 msgid "Click to expand dependency list"
 msgstr "點擊展開詳細套件清單"
 
-#: bin/debpilot:1727
+#: bin/debpilot:1740
 msgid ""
 "Modern GTK4/Libadwaita GUI installer for local .deb packages powered by "
 "native apt & dpkg."
 msgstr "基於原生 apt 與 dpkg 的現代 GTK4/Libadwaita 本地 .deb 圖形化安裝器。"
 
-#: bin/debpilot:1737
+#: bin/debpilot:1750
 msgid "DebPilot opens .deb files"
 msgstr "目前由 DebPilot 開啟 .deb 檔案"
 
-#: bin/debpilot:1742
+#: bin/debpilot:1755
 msgid "Not currently the default app"
 msgstr "目前尚未設為預設開啟程式"
 
-#: bin/debpilot:1747
+#: bin/debpilot:1760
 msgid "Desktop entry not installed"
 msgstr "未偵測到系統桌面項目"
 
-#: bin/debpilot:1757
+#: bin/debpilot:1770
 msgid "DebPilot set as default handler for .deb files"
 msgstr "已將 DebPilot 設為 .deb 檔案預設開啟程式"
 
-#: bin/debpilot:1759
+#: bin/debpilot:1772
 msgid "Failed to set default handler; please set it via file manager"
 msgstr "無法設定預設關聯，請透過檔案管理員手動設定"
 
-#: bin/debpilot:1797
+#: bin/debpilot:1810
 #, python-brace-format
 msgid ""
 "{pkg} {installed} is currently installed. Continuing will downgrade it to "
 "{version}."
 msgstr "目前已安裝 {pkg} {installed}，繼續操作將會降級為 {version}。"
 
-#: bin/debpilot:1805
+#: bin/debpilot:1818
 msgid ""
 "Due to dependency conflicts, the following packages will be removed:\n"
 "• "
@@ -465,91 +456,91 @@ msgstr ""
 "注意: 由於相依性衝突，以下已安裝套件將會被移除:\n"
 "• "
 
-#: bin/debpilot:1814
+#: bin/debpilot:1827
 msgid "Continue Installation?"
 msgstr "確定繼續安裝？"
 
-#: bin/debpilot:1817 bin/debpilot:1847 bin/debpilot:1868
+#: bin/debpilot:1830 bin/debpilot:1860 bin/debpilot:1881
 msgid "Cancel"
 msgstr "取消"
 
-#: bin/debpilot:1818
+#: bin/debpilot:1831
 msgid "Continue"
 msgstr "繼續"
 
-#: bin/debpilot:1844
+#: bin/debpilot:1857
 #, python-brace-format
 msgid "Purge residual config for {pkg}?"
 msgstr "清除 {pkg} 的殘留設定？"
 
-#: bin/debpilot:1845
+#: bin/debpilot:1858
 msgid ""
 "This package is removed but still has configuration files. apt-get purge "
 "will remove them completely."
 msgstr "此套件已移除但仍保留設定檔，執行 apt-get purge 將徹底刪除這些設定檔。"
 
-#: bin/debpilot:1856
+#: bin/debpilot:1869
 #, python-brace-format
 msgid "Uninstall {pkg}?"
 msgstr "確定要解除安裝 {pkg} 嗎？"
 
-#: bin/debpilot:1857
+#: bin/debpilot:1870
 msgid ""
 "By default, apt-get remove uninstalls the package while keeping "
 "configuration files. Enable Purge below to delete configuration files as "
 "well."
 msgstr "預設僅解除安裝程式並保留設定檔；若要一併刪除設定，請開啟下方「徹底清除設定」。"
 
-#: bin/debpilot:1862
+#: bin/debpilot:1875
 msgid "Purge configuration files"
 msgstr "徹底清除設定檔 (Purge)"
 
-#: bin/debpilot:1863
+#: bin/debpilot:1876
 msgid "Run apt-get purge to remove /etc/ configuration files and state data"
 msgstr "執行 apt-get purge 移除 /etc/ 下的設定與狀態資料"
 
-#: bin/debpilot:1869 bin/debpilot:1875
+#: bin/debpilot:1882 bin/debpilot:1888
 msgid "Uninstall Only"
 msgstr "僅解除安裝"
 
-#: bin/debpilot:1875
+#: bin/debpilot:1888
 msgid "Purge Completely"
 msgstr "徹底解除安裝 (Purge)"
 
-#: bin/debpilot:1907
+#: bin/debpilot:1920
 msgid "Waiting for administrator authorization…"
 msgstr "正在等待管理員授權…"
 
-#: bin/debpilot:1909
+#: bin/debpilot:1922
 msgid "Running…"
 msgstr "執行中…"
 
-#: bin/debpilot:1964
+#: bin/debpilot:1977
 #, python-brace-format
 msgid "Failed to start privileged helper: {err}"
 msgstr "無法啟動特權輔助程式: {err}"
 
-#: bin/debpilot:1992
+#: bin/debpilot:2005
 msgid "(Configuration file conflict detected; inspect log or choose an action)"
 msgstr "（偵測到設定檔衝突，請檢視記錄或選擇操作）"
 
-#: bin/debpilot:1996
+#: bin/debpilot:2009
 msgid "Terminal prompt waiting for input — enter response in the log bar below"
 msgstr "背景終端機正在等待輸入，請展開下方記錄列回覆"
 
-#: bin/debpilot:2012
+#: bin/debpilot:2025
 msgid "Waiting for package configuration…"
 msgstr "等待使用者完成套件設定…"
 
-#: bin/debpilot:2016
+#: bin/debpilot:2029
 msgid "Continuing installation…"
 msgstr "繼續執行安裝…"
 
-#: bin/debpilot:2027
+#: bin/debpilot:2040
 msgid "Configuration File Conflict"
 msgstr "設定檔衝突"
 
-#: bin/debpilot:2029
+#: bin/debpilot:2042
 #, python-brace-format
 msgid ""
 "The configuration file {path} has been modified locally and differs from the "
@@ -562,94 +553,94 @@ msgstr ""
 "\n"
 "建議保留本機設定檔，或先檢視差異。"
 
-#: bin/debpilot:2033
+#: bin/debpilot:2046
 msgid "Keep Local (N)"
 msgstr "保留本機設定 (N)"
 
-#: bin/debpilot:2034
+#: bin/debpilot:2047
 msgid "View Diff (D)"
 msgstr "檢視差異 (D)"
 
-#: bin/debpilot:2035
+#: bin/debpilot:2048
 msgid "Use Package Version (Y)"
 msgstr "使用套件版本 (Y)"
 
-#: bin/debpilot:2069
+#: bin/debpilot:2082
 #, python-brace-format
 msgid "Downloading: {msg}"
 msgstr "正在下載: {msg}"
 
-#: bin/debpilot:2075
+#: bin/debpilot:2088
 #, python-brace-format
 msgid "[dpkg error] {msg}"
 msgstr "[dpkg 錯誤] {msg}"
 
-#: bin/debpilot:2081
+#: bin/debpilot:2094
 msgid ""
 "Previous dpkg installation was interrupted; repair is required before "
 "continuing"
 msgstr "上次 dpkg 安裝意外中斷，必須先修復才能繼續"
 
-#: bin/debpilot:2090
+#: bin/debpilot:2103
 #, python-brace-format
 msgid "APT/dpkg lock is held by {holders}"
 msgstr "APT/dpkg 鎖定正被 {holders} 佔用"
 
-#: bin/debpilot:2091 bin/debpilot:2097
+#: bin/debpilot:2104 bin/debpilot:2110
 msgid "Retry"
 msgstr "重試"
 
-#: bin/debpilot:2096
+#: bin/debpilot:2109
 msgid "APT/dpkg lock is held by another process; please wait and retry"
 msgstr "APT/dpkg 鎖定正被其他程序佔用，請稍候重試"
 
-#: bin/debpilot:2103
+#: bin/debpilot:2116
 msgid "Package index may be outdated; refresh sources and retry"
 msgstr "可能是套件索引過期導致下載或相依性失敗，建議更新來源後重試"
 
-#: bin/debpilot:2104 bin/debpilot:2130
+#: bin/debpilot:2117 bin/debpilot:2143
 msgid "Update & Retry"
 msgstr "更新來源並重試"
 
-#: bin/debpilot:2112
+#: bin/debpilot:2125
 msgid "✅ Completed"
 msgstr "✅ 操作完成"
 
-#: bin/debpilot:2113
+#: bin/debpilot:2126
 msgid "Finished (click to view log)"
 msgstr "已結束（點擊下方展開記錄）"
 
-#: bin/debpilot:2114
+#: bin/debpilot:2127
 msgid "Operation completed successfully"
 msgstr "操作已成功完成"
 
-#: bin/debpilot:2117
+#: bin/debpilot:2130
 msgid "Authorization cancelled"
 msgstr "已取消授權"
 
-#: bin/debpilot:2118
+#: bin/debpilot:2131
 msgid "Administrator authorization cancelled"
 msgstr "使用者已取消管理員授權"
 
-#: bin/debpilot:2120
+#: bin/debpilot:2133
 #, python-brace-format
 msgid "❌ Failed (exit code: {code})"
 msgstr "❌ 執行失敗 (結束代碼: {code})"
 
-#: bin/debpilot:2121
+#: bin/debpilot:2134
 msgid "Error occurred; click to view details"
 msgstr "發生錯誤，請點擊展開詳細資訊"
 
-#: bin/debpilot:2129
+#: bin/debpilot:2142
 msgid "Installation failed; try refreshing apt sources and retrying"
 msgstr "安裝失敗，可嘗試重新整理軟體來源後重試"
 
-#: bin/debpilot:2133
+#: bin/debpilot:2146
 #, python-brace-format
 msgid "Operation failed (exit code: {code})"
 msgstr "操作失敗 (結束代碼: {code})"
 
-#: bin/debpilot:2156
+#: bin/debpilot:2169
 msgid ""
 "An apt operation is still running; please wait so package state stays "
 "consistent"

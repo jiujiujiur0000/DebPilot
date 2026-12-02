@@ -16,360 +16,351 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
-#: bin/debpilot:251 bin/debpilot:691 bin/debpilot:692 bin/debpilot:1552
+#: bin/debpilot:269 bin/debpilot:709 bin/debpilot:710 bin/debpilot:1565
 #: bin/debpilot-cli:75
 msgid "Unknown"
 msgstr "알 수 없음"
 
-#: bin/debpilot:655 bin/debpilot:656
+#: bin/debpilot:673 bin/debpilot:674
 msgid "No summary"
 msgstr "요약 없음"
 
-#: bin/debpilot:679
+#: bin/debpilot:697
 #, python-brace-format
 msgid "File not found: {path}"
 msgstr "파일을 찾을 수 없습니다: {path}"
 
-#: bin/debpilot:683
+#: bin/debpilot:701
 msgid "Not a valid .deb package archive"
 msgstr "유효한 .deb 패키지 아카이브가 아닙니다"
 
-#: bin/debpilot:689
+#: bin/debpilot:707
 msgid "Unable to read package name (empty Package field)"
 msgstr "패키지 이름을 읽을 수 없습니다 (Package 필드가 비어 있음)"
 
-#: bin/debpilot:693
+#: bin/debpilot:711
 msgid "Not provided"
 msgstr "제공되지 않음"
 
-#: bin/debpilot:789 libexec/debpilot-root-helper:139
+#: bin/debpilot:807 libexec/debpilot-root-helper:139
 msgid "Package Configuration"
 msgstr "패키지 설정"
 
-#: bin/debpilot:803
+#: bin/debpilot:821
 msgid "Back / Cancel"
 msgstr "뒤로 / 취소"
 
-#: bin/debpilot:807
+#: bin/debpilot:825
 msgid "OK"
 msgstr "확인"
 
-#: bin/debpilot:858
+#: bin/debpilot:876
 msgid "Yes / Accept"
 msgstr "예 / 동의"
 
-#: bin/debpilot:859
+#: bin/debpilot:877
 msgid "No / Decline"
 msgstr "아니요 / 거부"
 
-#: bin/debpilot:1004
+#: bin/debpilot:1022
 msgid "Follow system"
 msgstr "시스템 설정 따르기"
 
-#: bin/debpilot:1005
+#: bin/debpilot:1023
 msgid "Light"
 msgstr "라이트"
 
-#: bin/debpilot:1006
+#: bin/debpilot:1024
 msgid "Dark"
 msgstr "다크"
 
-#: bin/debpilot:1030
+#: bin/debpilot:1048
 msgid "Appearance"
 msgstr "테마"
 
-#: bin/debpilot:1077
+#: bin/debpilot:1095
 msgid "Refresh APT sources"
 msgstr "설치 전 APT 소스 새로고침"
 
-#: bin/debpilot:1077
+#: bin/debpilot:1095
 msgid "Run apt update before installing"
 msgstr "설치하기 전에 apt update 실행"
 
-#: bin/debpilot:1100
+#: bin/debpilot:1118
 msgid "Default .deb handler"
 msgstr "기본 .deb 연결 앱"
 
-#: bin/debpilot:1105
+#: bin/debpilot:1124
 msgid "Active"
 msgstr "설정됨"
 
-#: bin/debpilot:1112
+#: bin/debpilot:1129
 msgid "Set Default"
 msgstr "기본 설정"
 
-#: bin/debpilot:1117
+#: bin/debpilot:1134
 msgid "Not registered"
 msgstr "등록되지 않음"
 
-#: bin/debpilot:1133
+#: bin/debpilot:1151
 msgid "About DebPilot"
 msgstr "DebPilot 정보"
 
-#: bin/debpilot:1149
+#: bin/debpilot:1167
 msgid "Open another .deb file"
 msgstr "다른 .deb 파일 열기"
 
-#: bin/debpilot:1157
+#: bin/debpilot:1175
 msgid "Menu"
 msgstr "메뉴"
 
-#: bin/debpilot:1180
+#: bin/debpilot:1198
 msgid "DebPilot is not currently the default handler for .deb files"
 msgstr "DebPilot이 현재 .deb 파일의 기본 연결 프로그램이 아닙니다"
 
-#: bin/debpilot:1188
+#: bin/debpilot:1206
 msgid "Set as Default"
 msgstr "기본값으로 설정"
 
-#: bin/debpilot:1195
+#: bin/debpilot:1213
 msgid "Do not ask again"
 msgstr "다시 묻지 않기"
 
-#: bin/debpilot:1215
-msgid "DebPilot · APT Installer"
-msgstr "DebPilot · APT 설치 관리자"
+#: bin/debpilot:1234
+msgid "Choose or drop a .deb file here to install."
+msgstr ".deb 파일을 선택하거나 이곳에 끌어다 놓아 설치하세요."
 
-#: bin/debpilot:1218
-msgid ""
-"Choose a .deb package or drag and drop it into this window.\n"
-"Powered directly by native apt with dependency analysis, debconf dialogs, "
-"and one-click recovery."
-msgstr ""
-".deb 패키지를 선택하거나 이 창으로 끌어다 놓으세요.\n"
-"기본 apt로 직접 구동되며 의존성 분석, debconf 대화상자 및 원클릭 복구를 지원합니다."
-
-#: bin/debpilot:1223
+#: bin/debpilot:1236
 msgid "Choose .deb File…"
 msgstr ".deb 파일 선택…"
 
-#: bin/debpilot:1233
+#: bin/debpilot:1246
 msgid "Unable to Read Package"
 msgstr "패키지를 읽을 수 없음"
 
-#: bin/debpilot:1236
+#: bin/debpilot:1249
 msgid "Open Another File…"
 msgstr "다른 파일 열기…"
 
-#: bin/debpilot:1274 bin/debpilot:1566
+#: bin/debpilot:1287 bin/debpilot:1579
 msgid "Install"
 msgstr "설치"
 
-#: bin/debpilot:1280 bin/debpilot:1570
+#: bin/debpilot:1293 bin/debpilot:1583
 msgid "Uninstall"
 msgstr "제거"
 
-#: bin/debpilot:1299
+#: bin/debpilot:1312
 msgid "Package Information"
 msgstr "패키지 정보"
 
-#: bin/debpilot:1300 bin/debpilot-cli:97
+#: bin/debpilot:1313 bin/debpilot-cli:97
 msgid "Version"
 msgstr "버전"
 
-#: bin/debpilot:1301 bin/debpilot-cli:98
+#: bin/debpilot:1314 bin/debpilot-cli:98
 msgid "Architecture"
 msgstr "아키텍처"
 
-#: bin/debpilot:1302
+#: bin/debpilot:1315
 msgid "Size"
 msgstr "크기"
 
-#: bin/debpilot:1303
+#: bin/debpilot:1316
 msgid "Maintainer"
 msgstr "관리자"
 
-#: bin/debpilot:1304
+#: bin/debpilot:1317
 msgid "Package Path"
 msgstr "패키지 경로"
 
-#: bin/debpilot:1310
+#: bin/debpilot:1323
 msgid "APT Dependency Analysis"
 msgstr "APT 의존성 분석"
 
-#: bin/debpilot:1312 bin/debpilot:1511
+#: bin/debpilot:1325 bin/debpilot:1524
 msgid "Analyzing dependencies…"
 msgstr "의존성 분석 중…"
 
-#: bin/debpilot:1313 bin/debpilot:1512
+#: bin/debpilot:1326 bin/debpilot:1525
 msgid "Checking with apt-get --simulate"
 msgstr "apt-get --simulate로 확인 중"
 
-#: bin/debpilot:1330
+#: bin/debpilot:1343
 msgid "Details"
 msgstr "세부 정보"
 
-#: bin/debpilot:1347
+#: bin/debpilot:1360
 msgid "Execution Log & Terminal Input"
 msgstr "실행 로그 및 터미널 입력"
 
-#: bin/debpilot:1349
+#: bin/debpilot:1362
 msgid "APT Output Details"
 msgstr "APT 출력 세부 정보"
 
-#: bin/debpilot:1350
+#: bin/debpilot:1363
 msgid "Expand to view full output and interactive prompt bar"
 msgstr "확장하여 전체 출력 및 대화형 입력 표시줄 보기"
 
-#: bin/debpilot:1374
+#: bin/debpilot:1387
 msgid "Send input to background terminal (e.g. y / n / option), press Enter…"
 msgstr "백그라운드 터미널에 입력 전송 (예: y / n / 옵션), Enter로 전송…"
 
-#: bin/debpilot:1380
+#: bin/debpilot:1393
 msgid "Enter"
 msgstr "Enter"
 
-#: bin/debpilot:1385
+#: bin/debpilot:1398
 msgid "Send"
 msgstr "전송"
 
-#: bin/debpilot:1423
+#: bin/debpilot:1436
 msgid "An operation is in progress, please wait"
 msgstr "작업이 진행 중입니다. 잠시 기다려 주세요"
 
-#: bin/debpilot:1429
+#: bin/debpilot:1442
 msgid "Please drop a .deb package file"
 msgstr ".deb 패키지 파일을 끌어다 놓으세요"
 
-#: bin/debpilot:1435
+#: bin/debpilot:1448
 msgid "Choose .deb Package"
 msgstr ".deb 패키지 선택"
 
-#: bin/debpilot:1437
+#: bin/debpilot:1450
 msgid "Debian Packages (*.deb)"
 msgstr "Debian 패키지 (*.deb)"
 
-#: bin/debpilot:1461
+#: bin/debpilot:1474
 #, python-brace-format
 msgid "Extracted package icon: /{path}"
 msgstr "패키지 내부 앱 아이콘 추출됨: /{path}"
 
-#: bin/debpilot:1463
+#: bin/debpilot:1476
 msgid "Extracted application icon from package"
 msgstr "패키지에서 앱 아이콘을 추출했습니다"
 
-#: bin/debpilot:1471
+#: bin/debpilot:1484
 #, python-brace-format
 msgid "Theme icon: {name}"
 msgstr "테마 아이콘: {name}"
 
-#: bin/debpilot:1486
+#: bin/debpilot:1499
 msgid "No standalone application icon found; showing default package icon"
 msgstr "별도 앱 아이콘을 찾을 수 없어 기본 패키지 아이콘을 표시합니다"
 
-#: bin/debpilot:1493
+#: bin/debpilot:1506
 msgid "Not run yet"
 msgstr "아직 실행되지 않음"
 
-#: bin/debpilot:1514
+#: bin/debpilot:1527
 msgid "Analyzing…"
 msgstr "분석 중…"
 
-#: bin/debpilot:1539
+#: bin/debpilot:1552
 msgid "New Install"
 msgstr "새 설치"
 
-#: bin/debpilot:1541
+#: bin/debpilot:1554
 #, python-brace-format
 msgid "Upgrade ({installed} → {version})"
 msgstr "업그레이드 ({installed} → {version})"
 
-#: bin/debpilot:1544
+#: bin/debpilot:1557
 msgid "Same Version Installed"
 msgstr "동일한 버전이 설치되어 있음"
 
-#: bin/debpilot:1546
+#: bin/debpilot:1559
 #, python-brace-format
 msgid "Downgrade ({installed} → {version})"
 msgstr "다운그레이드 ({installed} → {version})"
 
-#: bin/debpilot:1549
+#: bin/debpilot:1562
 #, python-brace-format
 msgid "Broken / Partial ({status})"
 msgstr "손상 / 부분 설치됨 ({status})"
 
-#: bin/debpilot:1550
+#: bin/debpilot:1563
 msgid "Removed (Residual Config)"
 msgstr "제거됨 (설정 파일 남음)"
 
-#: bin/debpilot:1559 bin/debpilot:1564
+#: bin/debpilot:1572 bin/debpilot:1577
 msgid "Install Package"
 msgstr "패키지 설치"
 
-#: bin/debpilot:1560
+#: bin/debpilot:1573
 msgid "Upgrade Package"
 msgstr "패키지 업그레이드"
 
-#: bin/debpilot:1561
+#: bin/debpilot:1574
 msgid "Reinstall Package"
 msgstr "패키지 재설치"
 
-#: bin/debpilot:1562
+#: bin/debpilot:1575
 msgid "Downgrade Package"
 msgstr "다운그레이드 설치"
 
-#: bin/debpilot:1563
+#: bin/debpilot:1576
 msgid "Repair & Install"
 msgstr "복구 및 설치"
 
-#: bin/debpilot:1570 bin/debpilot:1848
+#: bin/debpilot:1583 bin/debpilot:1861
 msgid "Purge Config"
 msgstr "설정 완전 삭제"
 
-#: bin/debpilot:1576
+#: bin/debpilot:1589
 #, python-brace-format
 msgid "{version} (residual config from {installed})"
 msgstr "{version} ({installed}의 잔여 설정 파일 있음)"
 
-#: bin/debpilot:1580
+#: bin/debpilot:1593
 #, python-brace-format
 msgid "{version} (residual config files present)"
 msgstr "{version} (잔여 설정 파일 있음)"
 
-#: bin/debpilot:1583
+#: bin/debpilot:1596
 #, python-brace-format
 msgid "{version} (installed: {installed})"
 msgstr "{version} (설치됨: {installed})"
 
-#: bin/debpilot:1591
+#: bin/debpilot:1604
 #, python-brace-format
 msgid "Package {file_size}  /  Installed {inst_size}"
 msgstr "패키지 {file_size}  /  설치 크기 {inst_size}"
 
-#: bin/debpilot:1607
+#: bin/debpilot:1620
 msgid "Dependency simulation failed"
 msgstr "의존성 시뮬레이션 실패"
 
-#: bin/debpilot:1608
+#: bin/debpilot:1621
 msgid "Expand for details, or try refreshing apt sources"
 msgstr "세부 정보를 펼치거나 apt 소스를 새로고친 후 설치해 보세요"
 
-#: bin/debpilot:1609
+#: bin/debpilot:1622
 msgid "Unknown simulation error"
 msgstr "알 수 없는 시뮬레이션 오류"
 
-#: bin/debpilot:1613
+#: bin/debpilot:1626
 msgid "Previous dpkg run was interrupted and must be repaired first"
 msgstr "이전 dpkg 작업이 중단되었습니다. 먼저 복구해야 합니다"
 
-#: bin/debpilot:1614 bin/debpilot:2082
+#: bin/debpilot:1627 bin/debpilot:2095
 msgid "Repair dpkg"
 msgstr "dpkg 복구"
 
-#: bin/debpilot:1619
+#: bin/debpilot:1632
 msgid "Dependency resolution failed; package index may be outdated"
 msgstr "의존성 확인 실패: 패키지 인덱스가 오래되었을 수 있습니다"
 
-#: bin/debpilot:1620
+#: bin/debpilot:1633
 msgid "Update & Install"
 msgstr "업데이트 후 설치"
 
-#: bin/debpilot:1628
+#: bin/debpilot:1641
 #, python-brace-format
 msgid "{count} new dependencies"
 msgstr "새 의존성 패키지 {count}개 필요"
 
-#: bin/debpilot:1629
+#: bin/debpilot:1642
 msgid ""
 "Packages to be installed:\n"
 "  "
@@ -377,12 +368,12 @@ msgstr ""
 "설치될 패키지:\n"
 "  "
 
-#: bin/debpilot:1631
+#: bin/debpilot:1644
 #, python-brace-format
 msgid "{count} packages to upgrade"
 msgstr "{count}개 패키지 업그레이드"
 
-#: bin/debpilot:1632
+#: bin/debpilot:1645
 msgid ""
 "Packages to be upgraded:\n"
 "  "
@@ -390,12 +381,12 @@ msgstr ""
 "업그레이드될 패키지:\n"
 "  "
 
-#: bin/debpilot:1634
+#: bin/debpilot:1647
 #, python-brace-format
 msgid "{count} conflicting packages to remove"
 msgstr "제거될 충돌 패키지 {count}개"
 
-#: bin/debpilot:1635
+#: bin/debpilot:1648
 msgid ""
 "⚠ Conflicting packages to be removed:\n"
 "  "
@@ -403,61 +394,61 @@ msgstr ""
 "⚠ 제거될 충돌 패키지:\n"
 "  "
 
-#: bin/debpilot:1638
+#: bin/debpilot:1651
 msgid "All dependencies satisfied"
 msgstr "모든 의존성이 충족되었습니다"
 
-#: bin/debpilot:1639
+#: bin/debpilot:1652
 msgid "No additional packages required"
 msgstr "추가 패키지가 필요하지 않습니다"
 
-#: bin/debpilot:1641
+#: bin/debpilot:1654
 #, python-brace-format
 msgid "Declared dependencies: {deps}"
 msgstr "선언된 의존성: {deps}"
 
-#: bin/debpilot:1641
+#: bin/debpilot:1654
 msgid "None"
 msgstr "없음"
 
-#: bin/debpilot:1645
+#: bin/debpilot:1658
 msgid "Click to expand dependency list"
 msgstr "클릭하여 의존성 목록 펼치기"
 
-#: bin/debpilot:1727
+#: bin/debpilot:1740
 msgid ""
 "Modern GTK4/Libadwaita GUI installer for local .deb packages powered by "
 "native apt & dpkg."
 msgstr "기본 apt 및 dpkg 기반의 모던 GTK4/Libadwaita 로컬 .deb GUI 설치 관리자입니다."
 
-#: bin/debpilot:1737
+#: bin/debpilot:1750
 msgid "DebPilot opens .deb files"
 msgstr "현재 DebPilot으로 .deb 파일을 엽니다"
 
-#: bin/debpilot:1742
+#: bin/debpilot:1755
 msgid "Not currently the default app"
 msgstr "현재 기본 앱으로 설정되지 않음"
 
-#: bin/debpilot:1747
+#: bin/debpilot:1760
 msgid "Desktop entry not installed"
 msgstr "데스크톱 항목이 설치되지 않음"
 
-#: bin/debpilot:1757
+#: bin/debpilot:1770
 msgid "DebPilot set as default handler for .deb files"
 msgstr "DebPilot을 .deb 파일의 기본 연결 프로그램으로 설정했습니다"
 
-#: bin/debpilot:1759
+#: bin/debpilot:1772
 msgid "Failed to set default handler; please set it via file manager"
 msgstr "기본 연결 설정에 실패했습니다. 파일 관리자에서 수동으로 설정하세요"
 
-#: bin/debpilot:1797
+#: bin/debpilot:1810
 #, python-brace-format
 msgid ""
 "{pkg} {installed} is currently installed. Continuing will downgrade it to "
 "{version}."
 msgstr "현재 {pkg} {installed} 버전이 설치되어 있습니다. 계속하면 {version} 버전으로 다운그레이드됩니다."
 
-#: bin/debpilot:1805
+#: bin/debpilot:1818
 msgid ""
 "Due to dependency conflicts, the following packages will be removed:\n"
 "• "
@@ -465,91 +456,91 @@ msgstr ""
 "의존성 충돌로 인해 다음 패키지가 제거됩니다:\n"
 "• "
 
-#: bin/debpilot:1814
+#: bin/debpilot:1827
 msgid "Continue Installation?"
 msgstr "설치를 계속하시겠습니까?"
 
-#: bin/debpilot:1817 bin/debpilot:1847 bin/debpilot:1868
+#: bin/debpilot:1830 bin/debpilot:1860 bin/debpilot:1881
 msgid "Cancel"
 msgstr "취소"
 
-#: bin/debpilot:1818
+#: bin/debpilot:1831
 msgid "Continue"
 msgstr "계속"
 
-#: bin/debpilot:1844
+#: bin/debpilot:1857
 #, python-brace-format
 msgid "Purge residual config for {pkg}?"
 msgstr "{pkg}의 잔여 설정을 완전 삭제하시겠습니까?"
 
-#: bin/debpilot:1845
+#: bin/debpilot:1858
 msgid ""
 "This package is removed but still has configuration files. apt-get purge "
 "will remove them completely."
 msgstr "이 패키지는 제거되었지만 설정 파일이 남아 있습니다. apt-get purge로 완전히 삭제할 수 있습니다."
 
-#: bin/debpilot:1856
+#: bin/debpilot:1869
 #, python-brace-format
 msgid "Uninstall {pkg}?"
 msgstr "{pkg}을(를) 제거하시겠습니까?"
 
-#: bin/debpilot:1857
+#: bin/debpilot:1870
 msgid ""
 "By default, apt-get remove uninstalls the package while keeping "
 "configuration files. Enable Purge below to delete configuration files as "
 "well."
 msgstr "기본적으로 설정 파일은 유지됩니다. 설정 파일까지 함께 삭제하려면 아래 설정 완전 삭제를 켜세요."
 
-#: bin/debpilot:1862
+#: bin/debpilot:1875
 msgid "Purge configuration files"
 msgstr "설정 파일 완전 삭제 (Purge)"
 
-#: bin/debpilot:1863
+#: bin/debpilot:1876
 msgid "Run apt-get purge to remove /etc/ configuration files and state data"
 msgstr "apt-get purge를 실행하여 /etc/ 설정 파일 및 상태 데이터 삭제"
 
-#: bin/debpilot:1869 bin/debpilot:1875
+#: bin/debpilot:1882 bin/debpilot:1888
 msgid "Uninstall Only"
 msgstr "제거만"
 
-#: bin/debpilot:1875
+#: bin/debpilot:1888
 msgid "Purge Completely"
 msgstr "완전 제거 (Purge)"
 
-#: bin/debpilot:1907
+#: bin/debpilot:1920
 msgid "Waiting for administrator authorization…"
 msgstr "관리자 인증 대기 중…"
 
-#: bin/debpilot:1909
+#: bin/debpilot:1922
 msgid "Running…"
 msgstr "실행 중…"
 
-#: bin/debpilot:1964
+#: bin/debpilot:1977
 #, python-brace-format
 msgid "Failed to start privileged helper: {err}"
 msgstr "권한 도우미를 시작하지 못했습니다: {err}"
 
-#: bin/debpilot:1992
+#: bin/debpilot:2005
 msgid "(Configuration file conflict detected; inspect log or choose an action)"
 msgstr "(설정 파일 충돌이 감지되었습니다. 로그를 확인하거나 작업을 선택하세요)"
 
-#: bin/debpilot:1996
+#: bin/debpilot:2009
 msgid "Terminal prompt waiting for input — enter response in the log bar below"
 msgstr "터미널이 입력을 기다리고 있습니다. 아래 로그 표시줄에 입력하세요"
 
-#: bin/debpilot:2012
+#: bin/debpilot:2025
 msgid "Waiting for package configuration…"
 msgstr "패키지 설정 완료 대기 중…"
 
-#: bin/debpilot:2016
+#: bin/debpilot:2029
 msgid "Continuing installation…"
 msgstr "설치 계속 진행 중…"
 
-#: bin/debpilot:2027
+#: bin/debpilot:2040
 msgid "Configuration File Conflict"
 msgstr "설정 파일 충돌"
 
-#: bin/debpilot:2029
+#: bin/debpilot:2042
 #, python-brace-format
 msgid ""
 "The configuration file {path} has been modified locally and differs from the "
@@ -562,94 +553,94 @@ msgstr ""
 "\n"
 "로컬 파일을 유지하거나 차이점을 먼저 확인하는 것을 권장합니다."
 
-#: bin/debpilot:2033
+#: bin/debpilot:2046
 msgid "Keep Local (N)"
 msgstr "로컬 유지 (N)"
 
-#: bin/debpilot:2034
+#: bin/debpilot:2047
 msgid "View Diff (D)"
 msgstr "차이 보기 (D)"
 
-#: bin/debpilot:2035
+#: bin/debpilot:2048
 msgid "Use Package Version (Y)"
 msgstr "패키지 버전 사용 (Y)"
 
-#: bin/debpilot:2069
+#: bin/debpilot:2082
 #, python-brace-format
 msgid "Downloading: {msg}"
 msgstr "다운로드 중: {msg}"
 
-#: bin/debpilot:2075
+#: bin/debpilot:2088
 #, python-brace-format
 msgid "[dpkg error] {msg}"
 msgstr "[dpkg 오류] {msg}"
 
-#: bin/debpilot:2081
+#: bin/debpilot:2094
 msgid ""
 "Previous dpkg installation was interrupted; repair is required before "
 "continuing"
 msgstr "이전 dpkg 설치가 중단되어 계속하려면 먼저 복구해야 합니다"
 
-#: bin/debpilot:2090
+#: bin/debpilot:2103
 #, python-brace-format
 msgid "APT/dpkg lock is held by {holders}"
 msgstr "APT/dpkg 잠금이 {holders}에 의해 사용 중입니다"
 
-#: bin/debpilot:2091 bin/debpilot:2097
+#: bin/debpilot:2104 bin/debpilot:2110
 msgid "Retry"
 msgstr "재시도"
 
-#: bin/debpilot:2096
+#: bin/debpilot:2109
 msgid "APT/dpkg lock is held by another process; please wait and retry"
 msgstr "다른 프로세스가 APT/dpkg 잠금을 사용 중입니다. 잠시 후 다시 시도하세요"
 
-#: bin/debpilot:2103
+#: bin/debpilot:2116
 msgid "Package index may be outdated; refresh sources and retry"
 msgstr "패키지 인덱스가 오래되었을 수 있습니다. 소스를 새로고친 후 다시 시도하세요"
 
-#: bin/debpilot:2104 bin/debpilot:2130
+#: bin/debpilot:2117 bin/debpilot:2143
 msgid "Update & Retry"
 msgstr "업데이트 후 재시도"
 
-#: bin/debpilot:2112
+#: bin/debpilot:2125
 msgid "✅ Completed"
 msgstr "✅ 완료됨"
 
-#: bin/debpilot:2113
+#: bin/debpilot:2126
 msgid "Finished (click to view log)"
 msgstr "완료됨 (클릭하여 로그 보기)"
 
-#: bin/debpilot:2114
+#: bin/debpilot:2127
 msgid "Operation completed successfully"
 msgstr "작업이 성공적으로 완료되었습니다"
 
-#: bin/debpilot:2117
+#: bin/debpilot:2130
 msgid "Authorization cancelled"
 msgstr "인증이 취소되었습니다"
 
-#: bin/debpilot:2118
+#: bin/debpilot:2131
 msgid "Administrator authorization cancelled"
 msgstr "관리자 권한 인증이 취소되었습니다"
 
-#: bin/debpilot:2120
+#: bin/debpilot:2133
 #, python-brace-format
 msgid "❌ Failed (exit code: {code})"
 msgstr "❌ 실패 (종료 코드: {code})"
 
-#: bin/debpilot:2121
+#: bin/debpilot:2134
 msgid "Error occurred; click to view details"
 msgstr "오류가 발생했습니다. 클릭하여 세부 정보를 확인하세요"
 
-#: bin/debpilot:2129
+#: bin/debpilot:2142
 msgid "Installation failed; try refreshing apt sources and retrying"
 msgstr "설치에 실패했습니다. apt 소스를 새로고친 후 다시 시도해 보세요"
 
-#: bin/debpilot:2133
+#: bin/debpilot:2146
 #, python-brace-format
 msgid "Operation failed (exit code: {code})"
 msgstr "작업 실패 (종료 코드: {code})"
 
-#: bin/debpilot:2156
+#: bin/debpilot:2169
 msgid ""
 "An apt operation is still running; please wait so package state stays "
 "consistent"

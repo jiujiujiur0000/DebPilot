@@ -593,29 +593,70 @@ class TestDebPilotGUI(unittest.TestCase):
                 win._handle_diagnostic({"type": "diagnostic", "kind": "stale_index"})
                 self.assertFalse(win.banner.get_revealed())
 
-                # Test in-app default .deb handler prompt bar & dismiss persistence
+                # Test in-app default .deb handler prompt bar, menu actions, settings, and About dialog
                 with tempfile.TemporaryDirectory() as cfg_dir:
                     skip_path = Path(cfg_dir) / "debpilot" / "skip-default-prompt"
+                    settings_path = Path(cfg_dir) / "debpilot" / "settings.json"
                     with (
                         mock.patch.object(gui, "_default_prompt_skip_path", return_value=skip_path),
-                        mock.patch.object(gui, "check_default_deb_handler", return_value=(True, False)),
+                        mock.patch.object(gui, "_settings_path", return_value=settings_path),
                     ):
-                        win._refresh_default_handler_prompt()
-                        self.assertTrue(win.default_revealer.get_reveal_child())
+                        with mock.patch.object(gui, "check_default_deb_handler", return_value=(True, False)):
+                            win._refresh_default_handler_prompt()
+                            self.assertTrue(win.default_revealer.get_reveal_child())
+                            self.assertTrue(win.set_default_action.get_enabled())
 
-                        with mock.patch.object(gui, "set_as_default_deb_handler", return_value=True) as mock_set_def:
+                        with (
+                            mock.patch.object(gui, "set_as_default_deb_handler", return_value=True) as mock_set_def,
+                            mock.patch.object(gui, "check_default_deb_handler", return_value=(True, True)),
+                        ):
                             win._on_set_default_clicked(None)
                         mock_set_def.assert_called_once()
                         self.assertFalse(win.default_revealer.get_reveal_child())
+                        self.assertFalse(win.set_default_action.get_enabled())
 
-                        win._refresh_default_handler_prompt()
-                        self.assertTrue(win.default_revealer.get_reveal_child())
-                        win._on_dismiss_default_prompt(None)
-                        self.assertTrue(skip_path.exists())
-                        self.assertFalse(win.default_revealer.get_reveal_child())
+                        with mock.patch.object(gui, "check_default_deb_handler", return_value=(True, False)):
+                            win._refresh_default_handler_prompt()
+                            self.assertTrue(win.default_revealer.get_reveal_child())
+                            win._on_dismiss_default_prompt(None)
+                            self.assertTrue(skip_path.exists())
+                            self.assertFalse(win.default_revealer.get_reveal_child())
+                            # Even after dismissing banner, menu action stays enabled so user can set default later
+                            self.assertTrue(win.set_default_action.get_enabled())
 
-                        win._refresh_default_handler_prompt()
-                        self.assertFalse(win.default_revealer.get_reveal_child())
+                            win._refresh_default_handler_prompt()
+                            self.assertFalse(win.default_revealer.get_reveal_child())
+
+                        # Auto-update menu toggle persists and upgrades install action to update-install
+                        win.auto_update_action.change_state(GLib.Variant.new_boolean(True))
+                        self.assertTrue(win.auto_update_before_install)
+                        self.assertTrue(gui.load_settings().get("auto_update_before_install"))
+
+                        new_info = gui.DebInfo(
+                            path="/tmp/new.deb",
+                            package="new-app",
+                            version="1.0.0",
+                            arch="all",
+                            maintainer="Tester",
+                            homepage="",
+                            installed_size="16 KB",
+                            file_size="4 KB",
+                            summary="New app",
+                            description="",
+                            depends="",
+                            relation="new",
+                        )
+                        win.deb_info = new_info
+                        actions_ran: list[str] = []
+                        with mock.patch.object(win, "_confirm_and_run_install", side_effect=lambda a: actions_ran.append(a)):
+                            win._on_primary_clicked(None)
+                            win.auto_update_action.change_state(GLib.Variant.new_boolean(False))
+                            win._on_primary_clicked(None)
+                        self.assertEqual(actions_ran, ["update-install", "install"])
+
+                about_dlg = win._build_about_dialog()
+                self.assertEqual(about_dlg.get_application_name(), "DebPilot")
+                self.assertEqual(about_dlg.get_version(), gui.APP_VERSION)
             except BaseException as exc:  # pragma: no cover
                 errors.append(exc)
             finally:

@@ -5,7 +5,7 @@
 <h1 align="center">DebPilot</h1>
 
 <p align="center">
-  轻量、现代的本地 <code>.deb</code> 软件包图形化安装器（<strong>GTK 4 + Libadwaita</strong>），底层直接调用原生 <code>apt-get</code> 与 <code>dpkg</code>，告别传统发行版软件商店和 <code>gdebi</code> 的卡顿与黑盒报错。
+  轻量、现代的本地 <code>.deb</code> 软件包图形化安装器（<strong>GTK 4 + Libadwaita</strong>），底层直接调用原生 <code>apt-get</code> 与 <code>dpkg</code>。
 </p>
 
 ---

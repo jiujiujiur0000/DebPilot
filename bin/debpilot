@@ -39,7 +39,7 @@ except (ImportError, ValueError):
     GioUnix = None
 
 
-APP_VERSION = "0.3.1"
+APP_VERSION = "0.3.2"
 APP_ID = "dev.debpilot.DebPilot"
 DESKTOP_ID = f"{APP_ID}.desktop"
 DEB_MIME_TYPES = ("application/vnd.debian.binary-package", "application/x-deb")
@@ -56,7 +56,6 @@ def _resolve_helper_path(system_path: str, repo_rel: str) -> str:
 
 
 ROOT_HELPER = _resolve_helper_path("/usr/libexec/debpilot/debpilot-root-helper", "libexec/debpilot-root-helper")
-CLI_INSTALLER = _resolve_helper_path("/usr/bin/debpilot-cli", "bin/debpilot-cli")
 CONFFILE_PROMPT_RE = re.compile(r"\(Y/I/N/O/D/Z\)|\[default=[YN]\]", re.IGNORECASE)
 TTY_PROMPT_RE = re.compile(r"(?:\[[yYnN]/[yYnN]\]|\[[yYnN]\]|\?\s*$|[：:]\s*$|password)", re.IGNORECASE)
 SUPPORTED_ICON_EXTS = (".svg", ".svgz", ".png", ".ico", ".xpm", ".webp", ".jpg", ".jpeg")
@@ -922,11 +921,6 @@ class DebInstallerWindow(Adw.ApplicationWindow):
         )
         header.pack_end(self.menu_btn)
 
-        self.term_btn = Gtk.Button(label="终端模式", tooltip_text="切换到外部终端窗口并用 sudo apt install 执行")
-        self.term_btn.connect("clicked", self._on_open_in_terminal)
-        self.term_btn.set_visible(False)
-        header.pack_end(self.term_btn)
-
         toolbar_view.add_top_bar(header)
 
         self.banner = Adw.Banner()
@@ -1250,7 +1244,6 @@ class DebInstallerWindow(Adw.ApplicationWindow):
             info = inspect_deb(path)
         except ValueError as exc:
             self.deb_info = None
-            self.term_btn.set_visible(False)
             self.error_page.set_description(str(exc))
             self.stack.set_visible_child_name("error")
             return
@@ -1258,7 +1251,6 @@ class DebInstallerWindow(Adw.ApplicationWindow):
         self._load_seq += 1
         seq = self._load_seq
         self.deb_info = info
-        self.term_btn.set_visible(True)
         self._set_hero_icon(None)
         self._render_info(info)
         self.stack.set_visible_child_name("main")
@@ -1556,16 +1548,6 @@ class DebInstallerWindow(Adw.ApplicationWindow):
         if response in ("confirm", "purge") and self.deb_info and not self.busy:
             self._start_privileged_action("purge" if purge else "remove", self.deb_info.package)
 
-    def _on_open_in_terminal(self, _btn: Gtk.Button) -> None:
-        if not self.deb_info:
-            return
-        cmd = ["xdg-terminal-exec", "--", CLI_INSTALLER, self.deb_info.path]
-        try:
-            subprocess.Popen(cmd, start_new_session=True)
-            self.toast_overlay.add_toast(Adw.Toast(title="已在新终端窗口中打开"))
-        except OSError as exc:
-            self.toast_overlay.add_toast(Adw.Toast(title=f"打开终端失败: {exc}"))
-
     def _set_busy(self, busy: bool) -> None:
         self.busy = busy
         self.primary_btn.set_sensitive(not busy)
@@ -1783,7 +1765,7 @@ class DebInstallerWindow(Adw.ApplicationWindow):
                 and not self.last_action.startswith("update-")
                 and self.last_action not in ("remove", "purge", "repair-dpkg")
             ):
-                self._show_banner("安装未成功，可尝试更新软件源或右上角“终端模式”", "更新源并重试", "update-retry")
+                self._show_banner("安装未成功，可尝试更新软件源后重试", "更新源并重试", "update-retry")
             self.toast_overlay.add_toast(Adw.Toast(title=f"操作失败 (退出码: {rc})"))
 
         if self.deb_info and rc not in (126, 127):

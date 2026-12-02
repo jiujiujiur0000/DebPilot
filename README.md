@@ -16,7 +16,6 @@
 - **实时进度与透明日志**：原生 `apt` 进度条搭配可展开的完整输出面板，安装过程清晰可控。
 - **图形化交互接管**：支持 `debconf` 协议弹窗（EULA / 单选 / 多选 / 密码）、`/etc/` 配置冲突对比与伪终端输入。
 - **卸载、清理与一键修复**：支持普通卸载与 Purge 彻底清理配置，以及 `dpkg` 中断修复、锁进程识别和更新源重试。
-- **终端兜底模式**：可随时一键切入系统默认终端运行原生 `sudo apt install`（`debpilot-cli`）。
 
 ---
 
@@ -50,7 +49,7 @@ sudo apt install ./debpilot_*_all.deb
 ### 使用方式
 
 - **图形界面**：双击 `.deb` 文件，或运行 `debpilot [FILE.deb]` 后将安装包拖拽进窗口。
-- **命令行兜底**：`debpilot-cli [-s|--simulate] [--no-pause] <FILE.deb>`
+- **命令行工具**：`debpilot-cli [-s|--simulate] [--no-pause] <FILE.deb>`
 
 ---
 

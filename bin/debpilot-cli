@@ -1,13 +1,25 @@
 #!/usr/bin/env bash
 set -u
 
+_debpilot_locale_dir="/usr/share/locale"
+_self_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [[ "$_self_dir" != /usr/* && -d "$_self_dir/../build/locale" ]]; then
+    _debpilot_locale_dir="$(cd "$_self_dir/../build/locale" && pwd)"
+fi
+
+if command -v gettext >/dev/null 2>&1; then
+    _() { TEXTDOMAIN="debpilot" TEXTDOMAINDIR="$_debpilot_locale_dir" gettext "$1"; }
+else
+    _() { printf '%s' "$1"; }
+fi
+
 pause_exit() {
     local code="${1:-0}"
     if [[ "${NO_PAUSE:-0}" -eq 1 ]]; then
         exit "$code"
     fi
     echo ""
-    read -n 1 -s -r -p "按任意键关闭窗口..." || true
+    read -n 1 -s -r -p "$(_ "Press any key to close window...")" || true
     echo ""
     exit "$code"
 }
@@ -35,8 +47,9 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ $# -lt 1 || -z "${1:-}" ]]; then
-    echo "用法: $0 <package.deb>"
-    echo "提示: 请双击 .deb 文件或通过文件管理器右键“打开方式”调用。"
+    printf "$(_ "Usage: %s <package.deb>")\n" "$0"
+    _ "Hint: Double-click a .deb file or open it from your file manager."
+    echo ""
     pause_exit 1
 fi
 
@@ -50,17 +63,18 @@ if [[ "$input" == file://* ]]; then
 fi
 
 if ! deb_path=$(realpath -- "$input" 2>/dev/null) || [[ ! -f "$deb_path" ]]; then
-    echo "❌ 找不到文件: $input"
+    printf "❌ $(_ "File not found: %s")\n" "$input"
     pause_exit 1
 fi
 
 if ! pkg_name=$(dpkg-deb -f "$deb_path" Package 2>/dev/null) || [[ -z "$pkg_name" ]]; then
-    echo "❌ 这不是一个有效的 .deb 软件包: $deb_path"
+    printf "❌ $(_ "Not a valid .deb package: %s")\n" "$deb_path"
     pause_exit 1
 fi
 
-pkg_ver=$(dpkg-deb -f "$deb_path" Version 2>/dev/null || echo "未知")
-pkg_arch=$(dpkg-deb -f "$deb_path" Architecture 2>/dev/null || echo "未知")
+unknown_str="$(_ "Unknown")"
+pkg_ver=$(dpkg-deb -f "$deb_path" Version 2>/dev/null || printf '%s' "$unknown_str")
+pkg_arch=$(dpkg-deb -f "$deb_path" Architecture 2>/dev/null || printf '%s' "$unknown_str")
 pkg_desc=$(dpkg-deb -f "$deb_path" Description 2>/dev/null | awk 'NF { $1=$1; print; exit }' || echo "")
 
 installed_info=$(dpkg-query -W -f='${db:Status-Abbrev}\t${Version}' "$pkg_name" 2>/dev/null || true)
@@ -68,25 +82,25 @@ if [[ -n "$installed_info" ]]; then
     status_code="${installed_info%%$'\t'*}"
     installed_ver="${installed_info#*$'\t'}"
     if [[ "$status_code" == ii* ]]; then
-        current_status="已安装 ($installed_ver)"
+        printf -v current_status "$(_ "Installed (%s)")" "$installed_ver"
     else
-        current_status="状态 $status_code ($installed_ver)"
+        printf -v current_status "$(_ "State %s (%s)")" "$status_code" "$installed_ver"
     fi
 else
-    current_status="未安装"
+    current_status="$(_ "Not installed")"
 fi
 
 echo "============================================================"
-echo "  DebPilot CLI · APT 本地 DEB 安装器"
+printf "  %s\n" "$(_ "DebPilot CLI · APT Local DEB Installer")"
 echo "============================================================"
-echo "  包名     : $pkg_name"
-echo "  版本     : $pkg_ver"
-echo "  架构     : $pkg_arch"
-echo "  当前状态 : $current_status"
+printf "  %s: %s\n" "$(_ "Package")" "$pkg_name"
+printf "  %s: %s\n" "$(_ "Version")" "$pkg_ver"
+printf "  %s: %s\n" "$(_ "Architecture")" "$pkg_arch"
+printf "  %s: %s\n" "$(_ "Status")" "$current_status"
 if [[ -n "$pkg_desc" ]]; then
-    echo "  简介     : $pkg_desc"
+    printf "  %s: %s\n" "$(_ "Description")" "$pkg_desc"
 fi
-echo "  文件     : $deb_path"
+printf "  %s: %s\n" "$(_ "File")" "$deb_path"
 echo "============================================================"
 echo ""
 
@@ -99,10 +113,10 @@ else
 
     if [[ $rc -ne 0 ]]; then
         echo ""
-        echo "⚠️  安装未完成 (退出码: $rc)。"
-        echo "    如果是因为你输入了 n 取消，直接回车即可关闭；"
-        echo "    如果是因为源缓存过期导致找不到依赖，可输入 r 更新源后重试。"
-        read -r -p "输入 r 执行 sudo apt update 并重试，直接回车关闭 [r/Enter]: " choice || choice=""
+        printf "⚠️  $(_ "Installation did not complete (exit code: %s).")\n" "$rc"
+        printf "    %s\n" "$(_ "If you entered n to cancel, press Enter to close;")"
+        printf "    %s\n" "$(_ "If dependencies were missing due to stale cache, enter r to update index and retry.")"
+        read -r -p "$(_ "Enter r to run sudo apt update and retry, or press Enter to close [r/Enter]: ")" choice || choice=""
         if [[ "$choice" == "r" || "$choice" == "R" ]]; then
             echo ""
             sudo apt update && sudo apt install "$deb_path"
@@ -113,9 +127,9 @@ fi
 
 echo ""
 if [[ $rc -eq 0 ]]; then
-    echo "✅ 完成！"
+    printf "✅ %s\n" "$(_ "Done!")"
 else
-    echo "❌ 已结束 (退出码: $rc)"
+    printf "❌ $(_ "Finished (exit code: %s)")\n" "$rc"
 fi
 
 pause_exit "$rc"

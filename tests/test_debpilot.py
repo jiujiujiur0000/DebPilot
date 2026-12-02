@@ -418,6 +418,98 @@ print "PERL_OK:$cap:$go_ret:$gval\n";
             subprocess.run(["sh", str(p_rm), "purge"], check=True, env=env)
             self.assertFalse(mime_file.exists())
 
+    def test_translations_all_locales_and_cli(self) -> None:
+        linguas = [
+            line.strip()
+            for line in (REPO_ROOT / "po" / "LINGUAS").read_text(encoding="utf-8").splitlines()
+            if line.strip() and not line.strip().startswith("#")
+        ]
+        self.assertGreaterEqual(len(linguas), 9)
+        for lang in ("zh_CN", "zh_TW", "ja", "ko", "fr", "de", "es", "ru", "pt_BR"):
+            self.assertIn(lang, linguas)
+            mo_path = REPO_ROOT / "build" / "locale" / lang / "LC_MESSAGES" / "debpilot.mo"
+            if not mo_path.is_file():
+                mo_path.parent.mkdir(parents=True, exist_ok=True)
+                subprocess.run(
+                    ["msgfmt", "--check", "-o", str(mo_path), str(REPO_ROOT / "po" / f"{lang}.po")],
+                    check=True,
+                )
+
+        gui.LOCALE_DIR = gui._resolve_locale_dir()
+        helper.LOCALE_DIR = helper._resolve_locale_dir()
+
+        try:
+            gui.set_language("C")
+            helper.set_language("C")
+            self.assertEqual(gui._("Install"), "Install")
+            self.assertEqual(gui._("Purge Completely"), "Purge Completely")
+            self.assertEqual(helper._("Package Configuration"), "Package Configuration")
+
+            for lang in linguas:
+                gui.set_language(lang)
+                helper.set_language(lang)
+                self.assertNotEqual(gui._("Install"), "Install", f"{lang} missing 'Install'")
+                self.assertNotEqual(gui._("Uninstall Only"), "Uninstall Only", f"{lang} missing 'Uninstall Only'")
+                self.assertNotEqual(helper._("Unknown process"), "Unknown process", f"{lang} missing helper msg")
+
+            env_en = os.environ.copy()
+            env_en["LC_ALL"] = "C.UTF-8"
+            env_en.pop("LANGUAGE", None)
+            res_en = subprocess.run(
+                [str(REPO_ROOT / "bin" / "debpilot-cli"), "--no-pause", "/nonexistent/demo.deb"],
+                capture_output=True,
+                text=True,
+                env=env_en,
+            )
+            self.assertNotEqual(res_en.returncode, 0)
+            self.assertIn("File not found:", res_en.stdout)
+
+            # Verify CLI picks up compiled catalog when system has a non-C UTF-8 locale installed
+            avail_locales = subprocess.run(["locale", "-a"], capture_output=True, text=True).stdout.splitlines()
+            utf8_locale = next(
+                (loc.strip() for loc in avail_locales if "utf" in loc.lower() and not loc.lower().startswith("c.")),
+                None,
+            )
+            if utf8_locale:
+                env_zh = os.environ.copy()
+                env_zh["LC_ALL"] = utf8_locale
+                env_zh["LANGUAGE"] = "zh_CN"
+                res_zh = subprocess.run(
+                    [str(REPO_ROOT / "bin" / "debpilot-cli"), "--no-pause", "/nonexistent/demo.deb"],
+                    capture_output=True,
+                    text=True,
+                    env=env_zh,
+                )
+                self.assertIn("找不到文件:", res_zh.stdout)
+        finally:
+            gui.set_language()
+            helper.set_language()
+
+    def test_root_helper_diagnostics_locale_independent(self) -> None:
+        emitted: list[dict] = []
+        with mock.patch.object(helper, "emit", side_effect=emitted.append):
+            with mock.patch.object(
+                helper, "find_lock_holders", return_value=[{"pid": "999", "comm": "apt", "lock": "/var/lib/dpkg/lock"}]
+            ), mock.patch.object(helper, "is_dpkg_interrupted", return_value=False):
+                emitted.clear()
+                helper.emit_diagnostics(100, "E: Impossible d'obtenir le verrou /var/lib/dpkg/lock-frontend")
+                self.assertEqual(emitted[-1]["kind"], "lock_held")
+                self.assertEqual(emitted[-1]["holders"][0]["pid"], "999")
+
+            with mock.patch.object(helper, "find_lock_holders", return_value=[]), mock.patch.object(
+                helper, "is_dpkg_interrupted", return_value=True
+            ):
+                emitted.clear()
+                helper.emit_diagnostics(100, "Localized unrecognized dpkg failure message")
+                self.assertEqual(emitted[-1]["kind"], "dpkg_interrupted")
+
+            with mock.patch.object(helper, "find_lock_holders", return_value=[]), mock.patch.object(
+                helper, "is_dpkg_interrupted", return_value=False
+            ):
+                emitted.clear()
+                helper.emit_diagnostics(100, "Err:1 http://example.invalid 404  Not Found")
+                self.assertEqual(emitted[-1]["kind"], "stale_index")
+
 
 @unittest.skipUnless(
     bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")),
@@ -427,6 +519,7 @@ class TestDebPilotGUI(unittest.TestCase):
     def test_gui_dialogs_and_diagnostics(self) -> None:
         from gi.repository import GLib
 
+        gui.set_language("C")
         app = gui.DebInstallerApp()
         errors: list[BaseException] = []
 
@@ -438,21 +531,21 @@ class TestDebPilotGUI(unittest.TestCase):
                 replies: list[tuple[int, int, dict]] = []
                 payload = {
                     "id": 42,
-                    "title": "测试配置",
+                    "title": "Test Config",
                     "can_backup": True,
                     "questions": [
                         {
                             "tag": "q/bool",
                             "type": "boolean",
-                            "description": "同意协议？",
-                            "extended_description": "协议正文",
+                            "description": "Accept license?",
+                            "extended_description": "License terms",
                             "default": "true",
                             "choices": [],
                         },
                         {
                             "tag": "q/sel",
                             "type": "select",
-                            "description": "选一项",
+                            "description": "Pick one",
                             "extended_description": "",
                             "default": "B",
                             "choices": ["A", "B", "C"],
@@ -460,7 +553,7 @@ class TestDebPilotGUI(unittest.TestCase):
                         {
                             "tag": "q/multi",
                             "type": "multiselect",
-                            "description": "多选",
+                            "description": "Pick many",
                             "extended_description": "",
                             "default": "X, Z",
                             "choices": ["X", "Y", "Z"],
@@ -468,7 +561,7 @@ class TestDebPilotGUI(unittest.TestCase):
                         {
                             "tag": "q/str",
                             "type": "string",
-                            "description": "端口",
+                            "description": "Port",
                             "extended_description": "",
                             "default": "8080",
                             "choices": [],
@@ -476,7 +569,7 @@ class TestDebPilotGUI(unittest.TestCase):
                         {
                             "tag": "q/pwd",
                             "type": "password",
-                            "description": "密码",
+                            "description": "Password",
                             "extended_description": "",
                             "default": "secret",
                             "choices": [],
@@ -507,7 +600,7 @@ class TestDebPilotGUI(unittest.TestCase):
                 self.assertIsNone(win.hero_icon.get_paintable())
                 self.assertTrue(bool(win.hero_icon.get_icon_name()))
 
-                # Test uninstall + Purge switch UI and rc cleanup mode
+                # Test uninstall + Purge switch UI and rc cleanup mode (English defaults)
                 installed_info = gui.DebInfo(
                     path="/tmp/demo.deb",
                     package="demo-app",
@@ -528,7 +621,7 @@ class TestDebPilotGUI(unittest.TestCase):
                 win._render_info(installed_info)
                 self.assertTrue(win.desc_group.get_visible())
                 self.assertTrue(win.remove_btn.get_visible())
-                self.assertEqual(win.remove_btn.get_label(), "卸载")
+                self.assertEqual(win.remove_btn.get_label(), "Uninstall")
 
                 # When extended description is empty, desc_group hides to avoid repeating summary
                 single_line_info = gui.DebInfo(
@@ -552,9 +645,9 @@ class TestDebPilotGUI(unittest.TestCase):
                 self.assertIsNotNone(purge_row)
                 assert purge_row is not None
                 self.assertFalse(purge_row.get_active())
-                self.assertEqual(dlg_rm.get_response_label("confirm"), "仅卸载")
+                self.assertEqual(dlg_rm.get_response_label("confirm"), "Uninstall Only")
                 purge_row.set_active(True)
-                self.assertEqual(dlg_rm.get_response_label("confirm"), "彻底卸载 (Purge)")
+                self.assertEqual(dlg_rm.get_response_label("confirm"), "Purge Completely")
 
                 dispatched: list[tuple[str, str]] = []
                 with mock.patch.object(win, "_start_privileged_action", side_effect=lambda a, t: dispatched.append((a, t))):
@@ -582,10 +675,18 @@ class TestDebPilotGUI(unittest.TestCase):
                 win.deb_info = rc_info
                 win._render_info(rc_info)
                 self.assertTrue(win.remove_btn.get_visible())
-                self.assertEqual(win.remove_btn.get_label(), "清理配置")
+                self.assertEqual(win.remove_btn.get_label(), "Purge Config")
                 dlg_rc, rc_switch = win._build_remove_dialog(rc_info)
                 self.assertIsNone(rc_switch)
                 self.assertTrue(dlg_rc.has_response("purge"))
+
+                # Verify live language switch renders translated labels
+                gui.set_language("zh_CN")
+                win._render_info(installed_info)
+                self.assertEqual(win.remove_btn.get_label(), "卸载")
+                win._render_info(rc_info)
+                self.assertEqual(win.remove_btn.get_label(), "清理配置")
+                gui.set_language("C")
 
                 # Ensure stale_index diagnostic does not suggest update-retry for purge
                 win.banner.set_revealed(False)
@@ -664,7 +765,10 @@ class TestDebPilotGUI(unittest.TestCase):
             return False
 
         GLib.timeout_add(250, checks)
-        rc = app.run(["debpilot"])
+        try:
+            rc = app.run(["debpilot"])
+        finally:
+            gui.set_language()
         self.assertEqual(rc, 0)
         if errors:
             raise errors[0]

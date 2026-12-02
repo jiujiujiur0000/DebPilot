@@ -5,22 +5,32 @@ DATADIR ?= $(PREFIX)/share
 ICONDIR ?= $(DATADIR)/icons/hicolor/scalable/apps
 APPDIR ?= $(DATADIR)/applications
 POLKITDIR ?= $(DATADIR)/polkit-1/actions
+LOCALEDIR ?= $(DATADIR)/locale
 
 REPO_DIR := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
+PO_FILES := $(wildcard po/*.po)
+LOCALES := $(patsubst po/%.po,%,$(PO_FILES))
+MO_FILES := $(patsubst po/%.po,build/locale/%/LC_MESSAGES/debpilot.mo,$(PO_FILES))
 USER_APPDIR ?= $(HOME)/.local/share/applications
 USER_ICON_THEME ?= $(HOME)/.local/share/icons/hicolor
 USER_ICONDIR ?= $(USER_ICON_THEME)/scalable/apps
 
-.PHONY: all clean install uninstall test deb apt-repo dev-link dev-unlink
+.PHONY: all clean install uninstall test deb apt-repo dev-link dev-unlink locales
 
-all:
+all: locales
 	python3 -m py_compile bin/debpilot libexec/debpilot-root-helper
 	bash -n bin/debpilot-cli scripts/build-apt-repo.sh
 
-clean:
-	rm -rf bin/__pycache__ libexec/__pycache__ tests/__pycache__
+locales: $(MO_FILES)
 
-install:
+build/locale/%/LC_MESSAGES/debpilot.mo: po/%.po
+	mkdir -p $(dir $@)
+	msgfmt --check -o $@ $<
+
+clean:
+	rm -rf build bin/__pycache__ libexec/__pycache__ tests/__pycache__
+
+install: all
 	install -d "$(DESTDIR)$(BINDIR)"
 	install -d "$(DESTDIR)$(LIBEXECDIR)"
 	install -d "$(DESTDIR)$(APPDIR)"
@@ -32,6 +42,10 @@ install:
 	install -m 0644 data/dev.debpilot.DebPilot.desktop "$(DESTDIR)$(APPDIR)/dev.debpilot.DebPilot.desktop"
 	install -m 0644 data/dev.debpilot.DebPilot.policy "$(DESTDIR)$(POLKITDIR)/dev.debpilot.DebPilot.policy"
 	install -m 0644 data/debpilot.svg "$(DESTDIR)$(ICONDIR)/debpilot.svg"
+	for lang in $(LOCALES); do \
+		install -d "$(DESTDIR)$(LOCALEDIR)/$$lang/LC_MESSAGES"; \
+		install -m 0644 "build/locale/$$lang/LC_MESSAGES/debpilot.mo" "$(DESTDIR)$(LOCALEDIR)/$$lang/LC_MESSAGES/debpilot.mo"; \
+	done
 
 uninstall:
 	rm -f "$(DESTDIR)$(BINDIR)/debpilot"
@@ -41,8 +55,11 @@ uninstall:
 	rm -f "$(DESTDIR)$(APPDIR)/dev.debpilot.DebPilot.desktop"
 	rm -f "$(DESTDIR)$(POLKITDIR)/dev.debpilot.DebPilot.policy"
 	rm -f "$(DESTDIR)$(ICONDIR)/debpilot.svg"
+	for lang in $(LOCALES); do \
+		rm -f "$(DESTDIR)$(LOCALEDIR)/$$lang/LC_MESSAGES/debpilot.mo"; \
+	done
 
-test:
+test: all
 	python3 tests/test_debpilot.py
 
 deb:
@@ -53,7 +70,7 @@ deb:
 apt-repo: deb
 	bash scripts/build-apt-repo.sh dist apt-repo
 
-dev-link:
+dev-link: all
 	install -d "$(USER_APPDIR)" "$(USER_ICONDIR)"
 	rm -f "$(USER_APPDIR)/debpilot-dev.desktop"
 	ln -sf "$(REPO_DIR)/data/debpilot.svg" "$(USER_ICONDIR)/debpilot.svg"

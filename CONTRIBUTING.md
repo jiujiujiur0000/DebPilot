@@ -1,56 +1,77 @@
-# 开发与发布指南
+# Contributing & Release Guide
 
-本文档面向希望从源码运行、参与开发、本地打包或自行配置 CI 发布静态 APT 源的开发者。
+> Also available in [简体中文 README](README.zh-CN.md) · [English README](README.md)
 
-## 目录结构
+This guide covers repository layout, running from source, adding translations, running automated tests, and building Debian packages / static APT repositories.
+
+## Repository Layout
 
 ```text
 DebPilot/
 ├── bin/
-│   ├── debpilot              # GTK 4 + Libadwaita 图形主程序
-│   └── debpilot-cli          # 终端版交互安装器
+│   ├── debpilot              # GTK 4 + Libadwaita GUI application
+│   └── debpilot-cli          # Interactive terminal installer companion
 ├── libexec/
-│   └── debpilot-root-helper  # pkexec 提权后端（PTY + Status-Fd + Debconf Passthrough）
+│   └── debpilot-root-helper  # Privileged helper (PTY + Status-Fd + Debconf Passthrough)
 ├── data/
 │   ├── debpilot.svg
 │   ├── dev.debpilot.DebPilot.desktop
 │   └── dev.debpilot.DebPilot.policy
-├── debian/                   # Debian 打包元数据（control / rules / manpages / overrides）
+├── po/
+│   ├── LINGUAS               # Enabled translation locales
+│   ├── debpilot.pot          # Gettext translation template
+│   └── *.po                  # Per-language catalogs
+├── debian/                   # Debian packaging metadata (control / rules / templates / manpages)
 ├── scripts/
-│   └── build-apt-repo.sh     # 静态 APT 仓库索引与 GPG 签名生成脚本
+│   └── build-apt-repo.sh     # Static APT repository & GPG signature builder
 ├── .github/workflows/
-│   └── release-apt-repo.yml  # GitHub Actions 自动打包、发版并部署 GitHub Pages
+│   └── release-apt-repo.yml  # GitHub Actions CI for test, .deb build, Release, and Pages
 └── tests/
-    └── test_debpilot.py      # 后端与 GTK4 GUI 自动化测试
+    └── test_debpilot.py      # Backend, i18n, and GTK4 GUI automated tests
 ```
 
-## 本地开发、测试与打包
+## Local Development, Testing & Packaging
 
 ```bash
-# 运行语法检查与全部自动化测试
+# Compile locale catalogs (.mo), check syntax, and run all automated tests
 make all && make test
 
-# 开发调试：将双击 .deb 关联到当前仓库源码（改代码即时生效，无需反复重装 .deb）
+# Link desktop handler directly to this checkout for rapid local debugging
 make dev-link
 
-# 取消开发关联（若系统已装正式版则切回正式包）
+# Unlink development desktop entry
 make dev-unlink
 
-# 构建 .deb 安装包（输出在 dist/debpilot_*.deb）
+# Build Debian package (outputs dist/debpilot_*.deb)
 make deb
 
-# 构建本地静态 APT 仓库（输出在 apt-repo/）
+# Build local static APT repository (outputs apt-repo/)
 make apt-repo
 ```
 
-## CI 自动发版与静态 APT 源（Fork / 二次维护）
+## Updating or Adding Translations
 
-项目内置了 [scripts/build-apt-repo.sh](scripts/build-apt-repo.sh) 与 [.github/workflows/release-apt-repo.yml](.github/workflows/release-apt-repo.yml)：
+UI and helper strings use GNU `gettext` (`debpilot` domain).
 
-1. 在 GitHub 仓库 **Settings → Pages** 启用 **Source: GitHub Actions**，并在 `github-pages` 环境策略中允许 `v*` 标签部署。
-2. 生成一套无密码保护的专用 GPG 签名密钥：
+```bash
+# Refresh po/debpilot.pot from source files
+xgettext --from-code=UTF-8 --language=Python --keyword=_ -o po/debpilot.pot bin/debpilot libexec/debpilot-root-helper
+xgettext --from-code=UTF-8 --language=Shell --keyword=_ --join-existing -o po/debpilot.pot bin/debpilot-cli
+
+# Merge new strings into existing catalogs
+for lang in $(cat po/LINGUAS); do
+    msgmerge --update --backup=none "po/${lang}.po" po/debpilot.pot
+done
+```
+
+When adding a new locale `<lang>`, add `<lang>` to `po/LINGUAS`, create `po/<lang>.po`, and add matching localized entries to `data/dev.debpilot.DebPilot.desktop`, `data/dev.debpilot.DebPilot.policy`, and `debian/debpilot.templates`.
+
+## CI Release & Static APT Repo (Forks)
+
+1. In GitHub **Settings → Pages**, set **Source: GitHub Actions** and allow `v*` tag deployments under the `github-pages` environment.
+2. Generate a passwordless GPG signing key:
    ```bash
    gpg --batch --passphrase '' --quick-generate-key "DebPilot APT Repository <you@example.com>" rsa4096 sign 0
    ```
-3. 将 40 位密钥指纹与 ASCII 私钥分别写入仓库 Secrets `GPG_KEY_ID` 和 `GPG_PRIVATE_KEY`。
-4. 推送 `v*` 标签（例如 `git tag v0.2.0 && git push origin v0.2.0`），CI 会自动运行测试、构建 `.deb`、上传 GitHub Release 并签名发布静态 APT 源到 GitHub Pages。
+3. Store the 40-character key fingerprint in secret `GPG_KEY_ID` and ASCII-armored private key in `GPG_PRIVATE_KEY`.
+4. Push a `v*` tag (for example `git tag v0.4.0 && git push origin v0.4.0`) to test, build `.deb`, attach assets to a GitHub Release, and deploy the signed APT repository to GitHub Pages.

@@ -5,25 +5,30 @@
 <h1 align="center">DebPilot</h1>
 
 <p align="center">
-  轻量、现代的本地 <code>.deb</code> 软件包图形化安装器（<strong>GTK 4 + Libadwaita</strong>），底层直接调用原生 <code>apt-get</code> 与 <code>dpkg</code>。
+  <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a>
+</p>
+
+<p align="center">
+  A lightweight, modern GUI installer for local <code>.deb</code> packages (<strong>GTK 4 + Libadwaita</strong>), powered directly by native <code>apt-get</code> and <code>dpkg</code>.
 </p>
 
 ---
 
-## 核心特性
+## Key Features
 
-- **秒开预检与图标预览**：即时识别安装 / 升级 / 降级 / 残留配置状态并分析依赖，自动提取 `.deb` 内部应用图标展示。
-- **实时进度与透明日志**：原生 `apt` 进度条搭配可展开的完整输出面板，安装过程清晰可控。
-- **图形化交互接管**：支持 `debconf` 协议弹窗（EULA / 单选 / 多选 / 密码）、`/etc/` 配置冲突对比与伪终端输入。
-- **卸载、清理与一键修复**：支持普通卸载与 Purge 彻底清理配置，以及 `dpkg` 中断修复、锁进程识别和更新源重试。
+- **Instant Preflight & Icon Preview**: Detects install, upgrade, downgrade, and residual-config (`rc`) states, simulates dependencies with `apt-get`, and extracts embedded app icons directly from `.deb` archives.
+- **Live Progress & Transparent Logs**: Native `APT::Status-Fd` progress bar paired with a collapsible full output panel so every step stays clear and inspectable.
+- **Native Interactive Handling**: Renders `debconf` passthrough dialogs (EULA, select, multiselect, boolean, string, password), handles `/etc/` conffile conflict prompts with diff preview, and provides an interactive PTY input bar.
+- **Uninstall, Purge & One-Click Recovery**: Supports both package removal and complete configuration purge, plus one-click `dpkg --configure -a` repair, lock-holder identification, and source-refresh retries.
+- **Multilingual Support**: Automatically follows your system locale across 10 languages: English, 简体中文, 繁體中文, 日本語, 한국어, Français, Deutsch, Español, Русский, and Português (Brasil).
 
 ---
 
-## 安装与使用
+## Installation & Usage
 
-> 适用系统：Ubuntu 24.04+ / Debian 12+ 等基于 APT 且预装 GTK 4 / Libadwaita 的桌面发行版。
+> Supported systems: Ubuntu 24.04+, Debian 12+, and other APT-based Linux desktops with GTK 4 / Libadwaita.
 
-### 方式一：通过 APT 源安装（推荐，可随系统更新）
+### Option 1: Install via APT Repository (Recommended for automatic updates)
 
 ```bash
 sudo install -d -m 0755 /etc/apt/keyrings
@@ -38,22 +43,22 @@ Signed-By: /etc/apt/keyrings/debpilot.gpg" | sudo tee /etc/apt/sources.list.d/de
 sudo apt update && sudo apt install debpilot
 ```
 
-### 方式二：直接下载 `.deb` 安装
+### Option 2: Download `.deb` Directly
 
-前往 [GitHub Releases](https://github.com/jiujiujiur0000/DebPilot/releases) 下载最新的 `debpilot_*_all.deb`，然后安装：
+Download the latest `debpilot_*_all.deb` from [GitHub Releases](https://github.com/jiujiujiur0000/DebPilot/releases) and install it:
 
 ```bash
 sudo apt install ./debpilot_*_all.deb
 ```
 
-### 使用方式
+### Usage
 
-- **图形界面**：双击 `.deb` 文件，或运行 `debpilot [FILE.deb]` 后将安装包拖拽进窗口。
-- **命令行工具**：`debpilot-cli [-s|--simulate] [--no-pause] <FILE.deb>`
+- **GUI Installer**: Double-click any `.deb` file, or run `debpilot [FILE.deb]` and drag-and-drop a package into the window.
+- **CLI Companion**: `debpilot-cli [-s|--simulate] [--no-pause] <FILE.deb>`
 
 ---
 
-## 参与开发与开源协议
+## Development & License
 
-- 源码目录、本地调试（`make dev-link`）、测试与打包发布说明请见 [CONTRIBUTING.md](CONTRIBUTING.md)。
-- 本项目基于 [MIT License](LICENSE) 开源。
+- See [CONTRIBUTING.md](CONTRIBUTING.md) for repository layout, local debugging (`make dev-link`), translations (`po/`), testing, and release packaging.
+- Released under the [MIT License](LICENSE).

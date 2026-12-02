@@ -8,9 +8,25 @@
 
   <action id="dev.debpilot.DebPilot.root-helper">
     <description>Run DebPilot package manager helper</description>
+    <description xml:lang="de">DebPilot-Paketverwaltungshelfer ausführen</description>
+    <description xml:lang="es">Ejecutar el asistente de gestión de paquetes de DebPilot</description>
+    <description xml:lang="fr">Exécuter l'assistant de gestion de paquets DebPilot</description>
+    <description xml:lang="ja">DebPilot パッケージ管理ヘルパーを実行</description>
+    <description xml:lang="ko">DebPilot 패키지 관리 도우미 실행</description>
+    <description xml:lang="pt_BR">Executar o auxiliar de gerenciamento de pacotes DebPilot</description>
+    <description xml:lang="ru">Запустить помощник управления пакетами DebPilot</description>
     <description xml:lang="zh_CN">运行 DebPilot 软件包管理助手</description>
+    <description xml:lang="zh_TW">執行 DebPilot 套件管理輔助程式</description>
     <message>Authentication is required to install, remove, or repair Debian packages</message>
+    <message xml:lang="de">Zum Installieren, Entfernen oder Reparieren von Debian-Paketen ist eine Authentifizierung erforderlich</message>
+    <message xml:lang="es">Se requiere autenticación para instalar, eliminar o reparar paquetes Debian</message>
+    <message xml:lang="fr">Une authentification est requise pour installer, supprimer ou réparer des paquets Debian</message>
+    <message xml:lang="ja">Debian パッケージのインストール、削除、または修復には認証が必要です</message>
+    <message xml:lang="ko">Debian 패키지를 설치, 제거 또는 복구하려면 인증이 필요합니다</message>
+    <message xml:lang="pt_BR">É necessária autenticação para instalar, remover ou reparar pacotes Debian</message>
+    <message xml:lang="ru">Для установки, удаления или восстановления пакетов Debian требуется аутентификация</message>
     <message xml:lang="zh_CN">安装、卸载或修复 .deb 软件包需要管理员授权</message>
+    <message xml:lang="zh_TW">安裝、移除或修復 .deb 套件需要管理員授權</message>
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>

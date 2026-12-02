@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from email.parser import Parser
+import gettext
 import gzip
 import json
 import os
@@ -39,7 +40,7 @@ except (ImportError, ValueError):
     GioUnix = None
 
 
-APP_VERSION = "0.3.2"
+APP_VERSION = "0.4.0"
 APP_ID = "dev.debpilot.DebPilot"
 DESKTOP_ID = f"{APP_ID}.desktop"
 DEB_MIME_TYPES = ("application/vnd.debian.binary-package", "application/x-deb")
@@ -53,6 +54,28 @@ def _resolve_helper_path(system_path: str, repo_rel: str) -> str:
     if candidate.is_file():
         return str(candidate)
     return system_path
+
+
+def _resolve_locale_dir() -> str:
+    if str(_SELF_DIR).startswith("/usr/"):
+        return "/usr/share/locale"
+    candidate = (_SELF_DIR.parent / "build" / "locale").resolve()
+    if candidate.is_dir():
+        return str(candidate)
+    return "/usr/share/locale"
+
+
+LOCALE_DIR = _resolve_locale_dir()
+
+
+def set_language(lang: str | None = None) -> None:
+    global _
+    languages = [lang] if lang else None
+    trans = gettext.translation("debpilot", localedir=LOCALE_DIR, languages=languages, fallback=True)
+    _ = trans.gettext
+
+
+set_language()
 
 
 ROOT_HELPER = _resolve_helper_path("/usr/libexec/debpilot/debpilot-root-helper", "libexec/debpilot-root-helper")
@@ -160,7 +183,7 @@ def format_kib(kib_str: str) -> str:
         kib = int(kib_str.strip())
         return format_bytes(kib * 1024)
     except ValueError:
-        return "未知"
+        return _("Unknown")
 
 
 @dataclass
@@ -237,7 +260,7 @@ def _parse_desktop_entry(content: str) -> dict[str, str]:
 def _resolve_archive_link(path: str, links: dict[str, str]) -> str:
     cur = path
     seen: set[str] = set()
-    for _ in range(8):
+    for _hop in range(8):
         if cur in seen or cur not in links:
             break
         seen.add(cur)
@@ -337,7 +360,7 @@ def _match_icon_candidates(
 
     for path in candidate_paths:
         base = posixpath.basename(path)
-        stem, _ = posixpath.splitext(base)
+        stem, _ext = posixpath.splitext(base)
         base_lower = base.lower()
         stem_lower = stem.lower()
         if want_has_ext:
@@ -472,7 +495,7 @@ def extract_deb_icon(deb_path: str, package_name: str) -> ExtractedIcon | None:
     scored_desktops.sort(key=lambda item: item[0], reverse=True)
 
     fallback_theme_icon: ExtractedIcon | None = None
-    for _, dpath, entry in scored_desktops:
+    for _score, dpath, entry in scored_desktops:
         icon_val = entry["Icon"].strip()
         if icon_val.startswith("/"):
             res = load_target(_norm_archive_path(icon_val))
@@ -481,7 +504,7 @@ def extract_deb_icon(deb_path: str, package_name: str) -> ExtractedIcon | None:
             continue
 
         matches = _match_icon_candidates(searchable_paths, icon_val, fuzzy=False)
-        for _, cand_path in matches:
+        for _mscore, cand_path in matches:
             res = load_target(cand_path)
             if res is not None:
                 return res
@@ -490,7 +513,7 @@ def extract_deb_icon(deb_path: str, package_name: str) -> ExtractedIcon | None:
             fallback_theme_icon = ExtractedIcon(theme_name=icon_val, source_path=dpath)
 
     # Fallback 1: match package name directly in standard icon directories
-    for _, cand_path in _match_icon_candidates(searchable_paths, package_name, fuzzy=True):
+    for _mscore, cand_path in _match_icon_candidates(searchable_paths, package_name, fuzzy=True):
         res = load_target(cand_path)
         if res is not None:
             return res
@@ -564,8 +587,8 @@ def _bytes_to_texture(data: bytes, ext: str) -> Gdk.Texture | None:
 def _parse_deb_description(raw_desc: str) -> tuple[str, str]:
     lines = [ln.strip() for ln in (raw_desc or "").splitlines() if ln.strip()]
     if not lines:
-        return "无简介", ""
-    summary = lines[0] if lines[0] != "." else "无简介"
+        return _("No summary"), ""
+    summary = lines[0] if lines[0] != "." else _("No summary")
     paragraphs: list[str] = []
     cur: list[str] = []
     for ln in lines[1:]:
@@ -588,21 +611,21 @@ def _parse_deb_description(raw_desc: str) -> tuple[str, str]:
 def inspect_deb(deb_path: str) -> DebInfo:
     real = os.path.realpath(deb_path)
     if not os.path.isfile(real):
-        raise ValueError(f"找不到文件：{deb_path}")
+        raise ValueError(_("File not found: {path}").format(path=deb_path))
 
     res = subprocess.run(["dpkg-deb", "-f", real], capture_output=True, text=True)
     if res.returncode != 0 or not res.stdout.strip():
-        err = res.stderr.strip() or "文件不是有效的 .deb 归档"
+        err = res.stderr.strip() or _("Not a valid .deb package archive")
         raise ValueError(err)
 
     meta = Parser().parsestr(res.stdout)
     pkg = (meta.get("Package") or "").strip()
     if not pkg:
-        raise ValueError("无法读取软件包名称 (Package 字段为空)")
+        raise ValueError(_("Unable to read package name (empty Package field)"))
 
-    version = (meta.get("Version") or "未知").strip()
-    arch = (meta.get("Architecture") or "未知").strip()
-    maintainer = (meta.get("Maintainer") or "未提供").strip()
+    version = (meta.get("Version") or _("Unknown")).strip()
+    arch = (meta.get("Architecture") or _("Unknown")).strip()
+    maintainer = (meta.get("Maintainer") or _("Not provided")).strip()
     homepage = (meta.get("Homepage") or "").strip()
     inst_size = format_kib(meta.get("Installed-Size") or "")
     depends = (meta.get("Depends") or "").strip()
@@ -698,7 +721,7 @@ class DebconfDialog(Adw.Dialog):
     """Native Libadwaita dialog rendering debconf passthrough questions."""
 
     def __init__(self, payload: dict, on_reply) -> None:
-        super().__init__(title=payload.get("title") or "软件包配置")
+        super().__init__(title=payload.get("title") or _("Package Configuration"))
         self.set_content_width(500)
         self.set_content_height(420)
 
@@ -712,11 +735,11 @@ class DebconfDialog(Adw.Dialog):
         toolbar = Adw.ToolbarView()
         header = Adw.HeaderBar(show_end_title_buttons=False, show_start_title_buttons=False)
         if self.can_backup:
-            cancel_btn = Gtk.Button(label="返回 / 取消")
+            cancel_btn = Gtk.Button(label=_("Back / Cancel"))
             cancel_btn.connect("clicked", self._on_cancel)
             header.pack_start(cancel_btn)
 
-        ok_btn = Gtk.Button(label="确定")
+        ok_btn = Gtk.Button(label=_("OK"))
         ok_btn.add_css_class("suggested-action")
         ok_btn.connect("clicked", self._on_submit)
         header.pack_end(ok_btn)
@@ -767,8 +790,8 @@ class DebconfDialog(Adw.Dialog):
             card.append(ext_frame)
 
         if qtype == "boolean":
-            yes_btn = Gtk.CheckButton(label="是 / 同意")
-            no_btn = Gtk.CheckButton(label="否 / 拒绝")
+            yes_btn = Gtk.CheckButton(label=_("Yes / Accept"))
+            no_btn = Gtk.CheckButton(label=_("No / Decline"))
             no_btn.set_group(yes_btn)
             if default.lower() == "true":
                 yes_btn.set_active(True)
@@ -795,7 +818,7 @@ class DebconfDialog(Adw.Dialog):
                         btn.set_active(True)
                     list_box.append(btn)
                     buttons.append((choice, btn))
-                if buttons and not any(b.get_active() for _, b in buttons):
+                if buttons and not any(b.get_active() for _c, b in buttons):
                     buttons[0][1].set_active(True)
                 card.append(list_box)
 
@@ -900,24 +923,24 @@ class DebInstallerWindow(Adw.ApplicationWindow):
         toolbar_view = Adw.ToolbarView()
 
         header = Adw.HeaderBar()
-        open_btn = Gtk.Button(icon_name="folder-open-symbolic", tooltip_text="打开其他 .deb 文件")
+        open_btn = Gtk.Button(icon_name="folder-open-symbolic", tooltip_text=_("Open another .deb file"))
         open_btn.connect("clicked", self._on_open_clicked)
         header.pack_start(open_btn)
 
         menu = Gio.Menu()
         opts_section = Gio.Menu()
-        opts_section.append("安装前自动刷新软件源 (apt update)", "win.auto-update-before-install")
-        opts_section.append("设为 .deb 默认打开方式", "win.set-default-handler")
+        opts_section.append(_("Refresh apt sources before install (apt update)"), "win.auto-update-before-install")
+        opts_section.append(_("Set as default .deb handler"), "win.set-default-handler")
         menu.append_section(None, opts_section)
 
         about_section = Gio.Menu()
-        about_section.append("关于 DebPilot", "win.about")
+        about_section.append(_("About DebPilot"), "win.about")
         menu.append_section(None, about_section)
 
         self.menu_btn = Gtk.MenuButton(
             icon_name="open-menu-symbolic",
             menu_model=menu,
-            tooltip_text="菜单",
+            tooltip_text=_("Menu"),
         )
         header.pack_end(self.menu_btn)
 
@@ -940,7 +963,7 @@ class DebInstallerWindow(Adw.ApplicationWindow):
         )
         default_bar.append(Gtk.Image.new_from_icon_name("dialog-information-symbolic"))
         default_lbl = Gtk.Label(
-            label="当前双击 .deb 默认不由 DebPilot 打开",
+            label=_("DebPilot is not currently the default handler for .deb files"),
             xalign=0,
             hexpand=True,
             ellipsize=Pango.EllipsizeMode.END,
@@ -948,14 +971,14 @@ class DebInstallerWindow(Adw.ApplicationWindow):
         default_lbl.add_css_class("caption")
         default_bar.append(default_lbl)
 
-        set_default_btn = Gtk.Button(label="设为默认", valign=Gtk.Align.CENTER)
+        set_default_btn = Gtk.Button(label=_("Set as Default"), valign=Gtk.Align.CENTER)
         set_default_btn.add_css_class("suggested-action")
         set_default_btn.connect("clicked", self._on_set_default_clicked)
         default_bar.append(set_default_btn)
 
         dismiss_btn = Gtk.Button(
             icon_name="window-close-symbolic",
-            tooltip_text="不再提示",
+            tooltip_text=_("Do not ask again"),
             valign=Gtk.Align.CENTER,
         )
         dismiss_btn.add_css_class("flat")
@@ -975,10 +998,15 @@ class DebInstallerWindow(Adw.ApplicationWindow):
         empty_icon = "debpilot" if self._has_theme_icon("debpilot") else "package-x-generic"
         empty_page = Adw.StatusPage(
             icon_name=empty_icon,
-            title="DebPilot · APT 安装器",
-            description="选择一个 .deb 软件包，或直接将文件拖拽到此窗口。\n底层直接调用原生 apt，支持依赖分析、协议弹窗与异常一键修复。",
+            title=_("DebPilot · APT Installer"),
+            description=esc(
+                _(
+                    "Choose a .deb package or drag and drop it into this window.\n"
+                    "Powered directly by native apt with dependency analysis, debconf dialogs, and one-click recovery."
+                )
+            ),
         )
-        choose_btn = Gtk.Button(label="选择 .deb 文件…", halign=Gtk.Align.CENTER)
+        choose_btn = Gtk.Button(label=_("Choose .deb File…"), halign=Gtk.Align.CENTER)
         choose_btn.add_css_class("pill")
         choose_btn.add_css_class("suggested-action")
         choose_btn.connect("clicked", self._on_open_clicked)
@@ -988,10 +1016,10 @@ class DebInstallerWindow(Adw.ApplicationWindow):
         # 2. Error page
         self.error_page = Adw.StatusPage(
             icon_name="dialog-error-symbolic",
-            title="无法读取软件包",
+            title=_("Unable to Read Package"),
             description="",
         )
-        retry_open_btn = Gtk.Button(label="打开其他文件…", halign=Gtk.Align.CENTER)
+        retry_open_btn = Gtk.Button(label=_("Open Another File…"), halign=Gtk.Align.CENTER)
         retry_open_btn.add_css_class("pill")
         retry_open_btn.connect("clicked", self._on_open_clicked)
         self.error_page.set_child(retry_open_btn)
@@ -1029,13 +1057,13 @@ class DebInstallerWindow(Adw.ApplicationWindow):
 
         # Action bar
         btn_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-        self.primary_btn = Gtk.Button(label="安装", hexpand=True)
+        self.primary_btn = Gtk.Button(label=_("Install"), hexpand=True)
         self.primary_btn.add_css_class("pill")
         self.primary_btn.add_css_class("suggested-action")
         self.primary_btn.connect("clicked", self._on_primary_clicked)
         btn_row.append(self.primary_btn)
 
-        self.remove_btn = Gtk.Button(label="卸载")
+        self.remove_btn = Gtk.Button(label=_("Uninstall"))
         self.remove_btn.add_css_class("pill")
         self.remove_btn.add_css_class("destructive-action")
         self.remove_btn.connect("clicked", self._on_remove_clicked)
@@ -1054,19 +1082,22 @@ class DebInstallerWindow(Adw.ApplicationWindow):
         content.append(self.progress_box)
 
         # Package info group
-        self.info_group = Adw.PreferencesGroup(title="软件包信息")
-        self.row_version = self._make_info_row("版本")
-        self.row_arch = self._make_info_row("架构")
-        self.row_size = self._make_info_row("大小")
-        self.row_maintainer = self._make_info_row("维护者")
-        self.row_file = self._make_info_row("安装包路径")
+        self.info_group = Adw.PreferencesGroup(title=esc(_("Package Information")))
+        self.row_version = self._make_info_row(_("Version"))
+        self.row_arch = self._make_info_row(_("Architecture"))
+        self.row_size = self._make_info_row(_("Size"))
+        self.row_maintainer = self._make_info_row(_("Maintainer"))
+        self.row_file = self._make_info_row(_("Package Path"))
         for row in (self.row_version, self.row_arch, self.row_size, self.row_maintainer, self.row_file):
             self.info_group.add(row)
         content.append(self.info_group)
 
         # Dependencies / Simulation group
-        self.dep_group = Adw.PreferencesGroup(title="APT 依赖分析")
-        self.dep_expander = Adw.ExpanderRow(title="正在分析依赖…", subtitle="使用 apt-get --simulate 检查")
+        self.dep_group = Adw.PreferencesGroup(title=esc(_("APT Dependency Analysis")))
+        self.dep_expander = Adw.ExpanderRow(
+            title=esc(_("Analyzing dependencies…")),
+            subtitle=esc(_("Checking with apt-get --simulate")),
+        )
         self.dep_list_label = Gtk.Label(
             xalign=0,
             wrap=True,
@@ -1082,7 +1113,7 @@ class DebInstallerWindow(Adw.ApplicationWindow):
         content.append(self.dep_group)
 
         # Description group
-        self.desc_group = Adw.PreferencesGroup(title="详细说明")
+        self.desc_group = Adw.PreferencesGroup(title=esc(_("Details")))
         self.desc_label = Gtk.Label(
             xalign=0,
             wrap=True,
@@ -1099,8 +1130,11 @@ class DebInstallerWindow(Adw.ApplicationWindow):
         content.append(self.desc_group)
 
         # Logs + Interactive PTY group
-        self.log_group = Adw.PreferencesGroup(title="执行日志与终端交互")
-        self.log_expander = Adw.ExpanderRow(title="APT 输出详情", subtitle="点击展开完整输出与交互输入栏")
+        self.log_group = Adw.PreferencesGroup(title=esc(_("Execution Log & Terminal Input")))
+        self.log_expander = Adw.ExpanderRow(
+            title=esc(_("APT Output Details")),
+            subtitle=esc(_("Expand to view full output and interactive prompt bar")),
+        )
 
         log_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_top=6, margin_bottom=10, margin_start=10, margin_end=10)
         self.log_buffer = Gtk.TextBuffer()
@@ -1122,16 +1156,19 @@ class DebInstallerWindow(Adw.ApplicationWindow):
         # Interactive PTY bar (active while process runs)
         self.pty_bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         self.pty_bar.set_visible(False)
-        self.pty_entry = Gtk.Entry(placeholder_text="向后台终端发送输入（如 y / n / 配置选项），回车发送…", hexpand=True)
+        self.pty_entry = Gtk.Entry(
+            placeholder_text=_("Send input to background terminal (e.g. y / n / option), press Enter…"),
+            hexpand=True,
+        )
         self.pty_entry.connect("activate", self._on_pty_send_clicked)
         self.pty_bar.append(self.pty_entry)
 
-        for label, payload in (("Y", "y\n"), ("N", "n\n"), ("回车", "\n")):
+        for label, payload in (("Y", "y\n"), ("N", "n\n"), (_("Enter"), "\n")):
             qbtn = Gtk.Button(label=label)
             qbtn.connect("clicked", lambda _b, p=payload: self._send_tty_input(p))
             self.pty_bar.append(qbtn)
 
-        send_btn = Gtk.Button(label="发送")
+        send_btn = Gtk.Button(label=_("Send"))
         send_btn.add_css_class("suggested-action")
         send_btn.connect("clicked", self._on_pty_send_clicked)
         self.pty_bar.append(send_btn)
@@ -1158,7 +1195,7 @@ class DebInstallerWindow(Adw.ApplicationWindow):
 
     @staticmethod
     def _make_info_row(title: str) -> Adw.ActionRow:
-        row = Adw.ActionRow(title=title)
+        row = Adw.ActionRow(title=esc(title))
         row.set_subtitle_selectable(True)
         return row
 
@@ -1169,21 +1206,21 @@ class DebInstallerWindow(Adw.ApplicationWindow):
 
     def _on_drop_file(self, _target: Gtk.DropTarget, value: Gio.File, _x: float, _y: float) -> bool:
         if self.busy:
-            self.toast_overlay.add_toast(Adw.Toast(title="正在执行操作，请稍候"))
+            self.toast_overlay.add_toast(Adw.Toast(title=_("An operation is in progress, please wait")))
             return False
         path = value.get_path()
         if path and path.endswith(".deb"):
             self.load_deb(path)
             return True
-        self.toast_overlay.add_toast(Adw.Toast(title="请拖入 .deb 安装包"))
+        self.toast_overlay.add_toast(Adw.Toast(title=_("Please drop a .deb package file")))
         return False
 
     def _on_open_clicked(self, _btn: Gtk.Button) -> None:
         if self.busy:
             return
-        dialog = Gtk.FileDialog(title="选择 .deb 软件包")
+        dialog = Gtk.FileDialog(title=_("Choose .deb Package"))
         flt = Gtk.FileFilter()
-        flt.set_name("Debian 软件包 (*.deb)")
+        flt.set_name(_("Debian Packages (*.deb)"))
         flt.add_pattern("*.deb")
         filters = Gio.ListStore.new(Gtk.FileFilter)
         filters.append(flt)
@@ -1207,7 +1244,9 @@ class DebInstallerWindow(Adw.ApplicationWindow):
                 self.hero_icon.set_pixel_size(56)
                 self.hero_icon.add_css_class("icon-dropshadow")
                 self.hero_icon.set_tooltip_text(
-                    f"已从安装包提取图标: /{icon.source_path}" if icon.source_path else "已从安装包提取应用图标"
+                    _("Extracted package icon: /{path}").format(path=icon.source_path)
+                    if icon.source_path
+                    else _("Extracted application icon from package")
                 )
                 return
 
@@ -1215,7 +1254,7 @@ class DebInstallerWindow(Adw.ApplicationWindow):
             self.hero_icon.set_from_icon_name(icon.theme_name)
             self.hero_icon.set_pixel_size(56)
             self.hero_icon.add_css_class("icon-dropshadow")
-            self.hero_icon.set_tooltip_text(f"应用主题图标: {icon.theme_name}")
+            self.hero_icon.set_tooltip_text(_("Theme icon: {name}").format(name=icon.theme_name))
             return
 
         if self._has_theme_icon("application-vnd.debian.binary-package"):
@@ -1230,21 +1269,21 @@ class DebInstallerWindow(Adw.ApplicationWindow):
                 self.hero_icon.set_from_icon_name("system-software-install")
         self.hero_icon.set_pixel_size(56)
         self.hero_icon.remove_css_class("icon-dropshadow")
-        self.hero_icon.set_tooltip_text("未检测到独立应用图标，显示默认软件包图标")
+        self.hero_icon.set_tooltip_text(_("No standalone application icon found; showing default package icon"))
 
     def load_deb(self, path: str) -> None:
         self.banner.set_revealed(False)
         self.banner_action_kind = ""
         self.progress_box.set_visible(False)
         self.log_buffer.set_text("")
-        self.log_expander.set_subtitle("尚未执行")
+        self.log_expander.set_subtitle(esc(_("Not run yet")))
         self.log_expander.set_expanded(False)
 
         try:
             info = inspect_deb(path)
         except ValueError as exc:
             self.deb_info = None
-            self.error_page.set_description(str(exc))
+            self.error_page.set_description(esc(str(exc)))
             self.stack.set_visible_child_name("error")
             return
 
@@ -1255,10 +1294,10 @@ class DebInstallerWindow(Adw.ApplicationWindow):
         self._render_info(info)
         self.stack.set_visible_child_name("main")
 
-        self.dep_expander.set_title("正在分析依赖…")
-        self.dep_expander.set_subtitle("使用 apt-get --simulate 检查")
+        self.dep_expander.set_title(esc(_("Analyzing dependencies…")))
+        self.dep_expander.set_subtitle(esc(_("Checking with apt-get --simulate")))
         self.dep_expander.set_expanded(False)
-        self.dep_list_label.set_text("分析中…")
+        self.dep_list_label.set_text(_("Analyzing…"))
 
         def sim_worker() -> None:
             updated = simulate_apt(info)
@@ -1283,48 +1322,62 @@ class DebInstallerWindow(Adw.ApplicationWindow):
         self.pkg_summary.set_text(info.summary)
 
         badge_map = {
-            "new": ("全新安装", "accent"),
-            "upgrade": (f"可升级 ({info.installed_version} → {info.version})", "success"),
-            "same": ("已安装相同版本", "dim-label"),
-            "downgrade": (f"将降级 ({info.installed_version} → {info.version})", "warning"),
-            "partial": (f"状态异常 ({info.installed_status})", "warning"),
-            "rc": ("已卸载（残留配置）", "warning"),
+            "new": (_("New Install"), "accent"),
+            "upgrade": (
+                _("Upgrade ({installed} → {version})").format(installed=info.installed_version, version=info.version),
+                "success",
+            ),
+            "same": (_("Same Version Installed"), "dim-label"),
+            "downgrade": (
+                _("Downgrade ({installed} → {version})").format(installed=info.installed_version, version=info.version),
+                "warning",
+            ),
+            "partial": (_("Broken / Partial ({status})").format(status=info.installed_status), "warning"),
+            "rc": (_("Removed (Residual Config)"), "warning"),
         }
-        badge_text, css_cls = badge_map.get(info.relation, ("未知", "dim-label"))
+        badge_text, css_cls = badge_map.get(info.relation, (_("Unknown"), "dim-label"))
         for cls in ("accent", "success", "warning", "dim-label"):
             self.status_badge.remove_css_class(cls)
         self.status_badge.add_css_class(css_cls)
         self.status_badge.set_text(f"·  {badge_text}")
 
         btn_labels = {
-            "new": "安装软件包",
-            "upgrade": "升级软件包",
-            "same": "重新安装",
-            "downgrade": "降级安装",
-            "partial": "修复并安装",
-            "rc": "安装软件包",
+            "new": _("Install Package"),
+            "upgrade": _("Upgrade Package"),
+            "same": _("Reinstall Package"),
+            "downgrade": _("Downgrade Package"),
+            "partial": _("Repair & Install"),
+            "rc": _("Install Package"),
         }
-        self.primary_btn.set_label(btn_labels.get(info.relation, "安装"))
+        self.primary_btn.set_label(btn_labels.get(info.relation, _("Install")))
         self.primary_btn.set_sensitive(True)
 
         can_remove = info.relation in ("upgrade", "same", "downgrade", "partial", "rc")
-        self.remove_btn.set_label("清理配置" if info.relation == "rc" else "卸载")
+        self.remove_btn.set_label(_("Purge Config") if info.relation == "rc" else _("Uninstall"))
         self.remove_btn.set_visible(can_remove)
         self.remove_btn.set_sensitive(can_remove)
 
         if info.relation == "rc":
             ver_text = (
-                f"{info.version}（残留配置，原已装版本: {info.installed_version}）"
+                _("{version} (residual config from {installed})").format(
+                    version=info.version, installed=info.installed_version
+                )
                 if info.installed_version
-                else f"{info.version}（存在残留配置文件）"
+                else _("{version} (residual config files present)").format(version=info.version)
             )
         elif info.installed_version:
-            ver_text = f"{info.version}（当前已装: {info.installed_version}）"
+            ver_text = _("{version} (installed: {installed})").format(
+                version=info.version, installed=info.installed_version
+            )
         else:
             ver_text = info.version
         self.row_version.set_subtitle(esc(ver_text))
         self.row_arch.set_subtitle(esc(info.arch))
-        self.row_size.set_subtitle(esc(f"安装包 {info.file_size}  /  安装后占用 {info.installed_size}"))
+        self.row_size.set_subtitle(
+            esc(_("Package {file_size}  /  Installed {inst_size}").format(
+                file_size=info.file_size, inst_size=info.installed_size
+            ))
+        )
         self.row_maintainer.set_subtitle(esc(info.maintainer))
         self.row_file.set_subtitle(esc(info.path))
         has_ext_desc = bool(info.description.strip())
@@ -1337,35 +1390,45 @@ class DebInstallerWindow(Adw.ApplicationWindow):
             return False
 
         if not info.sim_ok:
-            self.dep_expander.set_title("依赖模拟遇到问题")
-            self.dep_expander.set_subtitle("展开查看详细信息，或尝试更新软件源后安装")
-            self.dep_list_label.set_text(info.sim_error or "未知模拟错误")
+            self.dep_expander.set_title(esc(_("Dependency simulation failed")))
+            self.dep_expander.set_subtitle(esc(_("Expand for details, or try refreshing apt sources")))
+            self.dep_list_label.set_text(info.sim_error or _("Unknown simulation error"))
             lower = (info.sim_error or "").lower()
             if "dpkg --configure -a" in lower or "dpkg was interrupted" in lower:
-                self._show_banner("检测到上次 dpkg 安装中断，需先修复后再继续", "一键修复 dpkg", "repair-dpkg")
+                self._show_banner(
+                    _("Previous dpkg run was interrupted and must be repaired first"),
+                    _("Repair dpkg"),
+                    "repair-dpkg",
+                )
             else:
-                self._show_banner("依赖解析未通过，可能是软件源索引过期", "更新源并安装", "update-retry")
+                self._show_banner(
+                    _("Dependency resolution failed; package index may be outdated"),
+                    _("Update & Install"),
+                    "update-retry",
+                )
             return False
 
         parts = []
         detail_lines = []
         if info.sim_install:
-            parts.append(f"需新装 {len(info.sim_install)} 个依赖")
-            detail_lines.append("将自动安装的依赖：\n  " + ", ".join(info.sim_install))
+            parts.append(_("{count} new dependencies").format(count=len(info.sim_install)))
+            detail_lines.append(_("Packages to be installed:\n  ") + ", ".join(info.sim_install))
         if info.sim_upgrade:
-            parts.append(f"将升级 {len(info.sim_upgrade)} 个包")
-            detail_lines.append("将升级的包：\n  " + ", ".join(info.sim_upgrade))
+            parts.append(_("{count} packages to upgrade").format(count=len(info.sim_upgrade)))
+            detail_lines.append(_("Packages to be upgraded:\n  ") + ", ".join(info.sim_upgrade))
         if info.sim_remove:
-            parts.append(f"将卸载 {len(info.sim_remove)} 个冲突包")
-            detail_lines.append("⚠ 将卸载的冲突包：\n  " + ", ".join(info.sim_remove))
+            parts.append(_("{count} conflicting packages to remove").format(count=len(info.sim_remove)))
+            detail_lines.append(_("⚠ Conflicting packages to be removed:\n  ") + ", ".join(info.sim_remove))
 
         if not parts:
-            self.dep_expander.set_title("所有依赖均已满足")
-            self.dep_expander.set_subtitle("无需额外下载其他依赖包")
-            self.dep_list_label.set_text(f"声明依赖：{info.depends or '无'}")
+            self.dep_expander.set_title(esc(_("All dependencies satisfied")))
+            self.dep_expander.set_subtitle(esc(_("No additional packages required")))
+            self.dep_list_label.set_text(
+                _("Declared dependencies: {deps}").format(deps=info.depends or _("None"))
+            )
         else:
-            self.dep_expander.set_title("，".join(parts))
-            self.dep_expander.set_subtitle("点击展开依赖清单")
+            self.dep_expander.set_title(esc(", ".join(parts)))
+            self.dep_expander.set_subtitle(esc(_("Click to expand dependency list")))
             self.dep_list_label.set_text("\n\n".join(detail_lines))
         return False
 
@@ -1404,7 +1467,7 @@ class DebInstallerWindow(Adw.ApplicationWindow):
             website="https://github.com/jiujiujiur0000/DebPilot",
             issue_url="https://github.com/jiujiujiur0000/DebPilot/issues",
             license_type=Gtk.License.MIT_X11,
-            comments="轻量、现代的本地 .deb 软件包图形化安装器，基于原生 apt 与 dpkg。",
+            comments=esc(_("Modern GTK4/Libadwaita GUI installer for local .deb packages powered by native apt & dpkg.")),
         )
 
     def _on_about_activated(self, _action: Gio.SimpleAction, _param) -> None:
@@ -1419,9 +1482,9 @@ class DebInstallerWindow(Adw.ApplicationWindow):
     def _on_set_default_clicked(self, _btn: Gtk.Button | None) -> None:
         if set_as_default_deb_handler():
             self._refresh_default_handler_prompt()
-            self.toast_overlay.add_toast(Adw.Toast(title="已将 DebPilot 设为 .deb 文件默认打开方式"))
+            self.toast_overlay.add_toast(Adw.Toast(title=_("DebPilot set as default handler for .deb files")))
         else:
-            self.toast_overlay.add_toast(Adw.Toast(title="设置失败，请在文件管理器右键 .deb 手动设为默认"))
+            self.toast_overlay.add_toast(Adw.Toast(title=_("Failed to set default handler; please set it via file manager")))
 
     def _on_dismiss_default_prompt(self, _btn: Gtk.Button) -> None:
         flag = _default_prompt_skip_path()
@@ -1459,11 +1522,16 @@ class DebInstallerWindow(Adw.ApplicationWindow):
         warnings: list[str] = []
         if self.deb_info.relation == "downgrade":
             warnings.append(
-                f"当前已安装 {self.deb_info.installed_version}，此操作将把 {self.deb_info.package} 降级至 {self.deb_info.version}。"
+                _("{pkg} {installed} is currently installed. Continuing will downgrade it to {version}.").format(
+                    pkg=self.deb_info.package,
+                    installed=self.deb_info.installed_version,
+                    version=self.deb_info.version,
+                )
             )
         if self.deb_info.sim_remove:
             warnings.append(
-                "由于存在依赖冲突，继续操作将会卸载以下软件包：\n• " + "\n• ".join(self.deb_info.sim_remove)
+                _("Due to dependency conflicts, the following packages will be removed:\n• ")
+                + "\n• ".join(self.deb_info.sim_remove)
             )
 
         if not warnings:
@@ -1471,11 +1539,11 @@ class DebInstallerWindow(Adw.ApplicationWindow):
             return
 
         dialog = Adw.AlertDialog(
-            heading="确认继续安装？",
+            heading=_("Continue Installation?"),
             body="\n\n".join(warnings),
         )
-        dialog.add_response("cancel", "取消")
-        dialog.add_response("proceed", "确认继续")
+        dialog.add_response("cancel", _("Cancel"))
+        dialog.add_response("proceed", _("Continue"))
         dialog.set_response_appearance("proceed", Adw.ResponseAppearance.DESTRUCTIVE)
         dialog.set_default_response("cancel")
         dialog.set_close_response("cancel")
@@ -1501,11 +1569,11 @@ class DebInstallerWindow(Adw.ApplicationWindow):
     def _build_remove_dialog(self, info: DebInfo) -> tuple[Adw.AlertDialog, Adw.SwitchRow | None]:
         if info.relation == "rc":
             dialog = Adw.AlertDialog(
-                heading=f"确定要清理 {info.package} 的残留配置吗？",
-                body="检测到该软件包已卸载但仍保留配置文件，将调用 apt-get purge 彻底清理残留配置。",
+                heading=_("Purge residual config for {pkg}?").format(pkg=info.package),
+                body=_("This package is removed but still has configuration files. apt-get purge will remove them completely."),
             )
-            dialog.add_response("cancel", "取消")
-            dialog.add_response("purge", "清理配置 (Purge)")
+            dialog.add_response("cancel", _("Cancel"))
+            dialog.add_response("purge", _("Purge Config"))
             dialog.set_response_appearance("purge", Adw.ResponseAppearance.DESTRUCTIVE)
             dialog.set_default_response("cancel")
             dialog.set_close_response("cancel")
@@ -1513,26 +1581,26 @@ class DebInstallerWindow(Adw.ApplicationWindow):
             return dialog, None
 
         dialog = Adw.AlertDialog(
-            heading=f"确定要卸载 {info.package} 吗？",
-            body="默认调用 apt-get remove 卸载此软件包并保留配置文件；如需彻底清理配置文件，请开启下方 Purge 选项。",
+            heading=_("Uninstall {pkg}?").format(pkg=info.package),
+            body=_("By default, apt-get remove uninstalls the package while keeping configuration files. Enable Purge below to delete configuration files as well."),
         )
         purge_list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
         purge_list.add_css_class("boxed-list")
         purge_row = Adw.SwitchRow(
-            title="彻底卸载并清理配置文件 (Purge)",
-            subtitle="调用 apt-get purge 删除 /etc/ 等配置文件与状态数据",
+            title=esc(_("Purge configuration files")),
+            subtitle=esc(_("Run apt-get purge to remove /etc/ configuration files and state data")),
         )
         purge_list.append(purge_row)
         dialog.set_extra_child(purge_list)
 
-        dialog.add_response("cancel", "取消")
-        dialog.add_response("confirm", "仅卸载")
+        dialog.add_response("cancel", _("Cancel"))
+        dialog.add_response("confirm", _("Uninstall Only"))
         dialog.set_response_appearance("confirm", Adw.ResponseAppearance.DESTRUCTIVE)
         dialog.set_default_response("cancel")
         dialog.set_close_response("cancel")
 
         def on_purge_toggled(row: Adw.SwitchRow, _pspec) -> None:
-            dialog.set_response_label("confirm", "彻底卸载 (Purge)" if row.get_active() else "仅卸载")
+            dialog.set_response_label("confirm", _("Purge Completely") if row.get_active() else _("Uninstall Only"))
 
         purge_row.connect("notify::active", on_purge_toggled)
         dialog.connect("response", lambda _d, r, row=purge_row: self._on_remove_confirmed(r, row.get_active()))
@@ -1541,7 +1609,7 @@ class DebInstallerWindow(Adw.ApplicationWindow):
     def _on_remove_clicked(self, _btn: Gtk.Button) -> None:
         if not self.deb_info or self.busy:
             return
-        dialog, _ = self._build_remove_dialog(self.deb_info)
+        dialog, _unused = self._build_remove_dialog(self.deb_info)
         dialog.present(self)
 
     def _on_remove_confirmed(self, response: str, purge: bool) -> None:
@@ -1564,9 +1632,9 @@ class DebInstallerWindow(Adw.ApplicationWindow):
             self.conffile_prompt_open = False
             self.progress_box.set_visible(True)
             self.progress_bar.set_fraction(0.0)
-            self.progress_label.set_text("正在等待系统密码授权…")
+            self.progress_label.set_text(_("Waiting for administrator authorization…"))
             self.log_buffer.set_text("")
-            self.log_expander.set_subtitle("正在运行…")
+            self.log_expander.set_subtitle(esc(_("Running…")))
 
     def _send_helper_msg(self, payload: dict) -> None:
         proc = self.active_proc
@@ -1619,7 +1687,11 @@ class DebInstallerWindow(Adw.ApplicationWindow):
                     GLib.idle_add(self._handle_helper_msg, msg)
                 rc = proc.wait()
             except Exception as exc:
-                GLib.idle_add(self._append_log, f"启动提权助手失败: {exc}", True)
+                GLib.idle_add(
+                    self._append_log,
+                    _("Failed to start privileged helper: {err}").format(err=exc),
+                    True,
+                )
                 rc = 1
             finally:
                 self.active_proc = None
@@ -1645,11 +1717,11 @@ class DebInstallerWindow(Adw.ApplicationWindow):
             self._append_log(text, newline)
             if not newline and text.strip():
                 if CONFFILE_PROMPT_RE.search(text):
-                    self._show_conffile_dialog("(检测到配置文件冲突，请在日志中确认或直接选择)")
+                    self._show_conffile_dialog(_("(Configuration file conflict detected; inspect log or choose an action)"))
                 elif TTY_PROMPT_RE.search(text):
                     self.log_expander.set_expanded(True)
                     self.pty_entry.grab_focus()
-                    self.progress_label.set_text("终端脚本正在等待输入，请在下方日志交互栏输入")
+                    self.progress_label.set_text(_("Terminal prompt waiting for input — enter response in the log bar below"))
         elif mtype == "status":
             self._parse_apt_status(msg.get("line", ""))
         elif mtype == "debconf_go":
@@ -1665,11 +1737,11 @@ class DebInstallerWindow(Adw.ApplicationWindow):
         return False
 
     def _open_debconf_dialog(self, payload: dict) -> None:
-        self.progress_label.set_text("正在等待软件配置确认…")
+        self.progress_label.set_text(_("Waiting for package configuration…"))
 
         def on_reply(req_id: int, code: int, answers: dict[str, str]) -> None:
             self._send_helper_msg({"type": "debconf_go_reply", "id": req_id, "code": code, "answers": answers})
-            self.progress_label.set_text("正在继续安装…")
+            self.progress_label.set_text(_("Continuing installation…"))
 
         dlg = DebconfDialog(payload, on_reply)
         dlg.present(self)
@@ -1680,15 +1752,15 @@ class DebInstallerWindow(Adw.ApplicationWindow):
         self.conffile_prompt_open = True
         self.log_expander.set_expanded(True)
         dialog = Adw.AlertDialog(
-            heading="配置文件冲突",
-            body=(
-                f"配置文件 {conffile} 已被本地修改，与新软件包中的版本不一致。\n\n"
-                "建议保留当前本地配置；如果想先看对比，可点击“查看差异”。"
-            ),
+            heading=_("Configuration File Conflict"),
+            body=_(
+                "The configuration file {path} has been modified locally and differs from the package version.\n\n"
+                "Keeping your local file is recommended, or choose View Diff to inspect changes."
+            ).format(path=conffile),
         )
-        dialog.add_response("keep", "保留当前配置 (N)")
-        dialog.add_response("diff", "查看差异 (D)")
-        dialog.add_response("replace", "使用新包配置 (Y)")
+        dialog.add_response("keep", _("Keep Local (N)"))
+        dialog.add_response("diff", _("View Diff (D)"))
+        dialog.add_response("replace", _("Use Package Version (Y)"))
         dialog.set_response_appearance("keep", Adw.ResponseAppearance.SUGGESTED)
         dialog.set_response_appearance("replace", Adw.ResponseAppearance.DESTRUCTIVE)
         dialog.set_default_response("keep")
@@ -1722,51 +1794,71 @@ class DebInstallerWindow(Adw.ApplicationWindow):
         if kind == "dlstatus":
             self.saw_dl_phase = True
             self.progress_bar.set_fraction(pct * 0.4)
-            self.progress_label.set_text(f"正在下载：{msg}")
+            self.progress_label.set_text(_("Downloading: {msg}").format(msg=msg))
         elif kind == "pmstatus":
             frac = 0.4 + pct * 0.6 if self.saw_dl_phase else pct
             self.progress_bar.set_fraction(frac)
             self.progress_label.set_text(f"{msg} ({int(pct * 100)}%)")
         elif kind == "pmerror":
-            self._append_log(f"[dpkg 错误] {msg}", True)
+            self._append_log(_("[dpkg error] {msg}").format(msg=msg), True)
 
     def _handle_diagnostic(self, msg: dict) -> None:
         kind = msg.get("kind")
         if kind == "dpkg_interrupted":
-            self._show_banner("检测到 dpkg 上次安装意外中断，需先修复后再继续", "一键修复 dpkg", "repair-dpkg")
+            self._show_banner(
+                _("Previous dpkg installation was interrupted; repair is required before continuing"),
+                _("Repair dpkg"),
+                "repair-dpkg",
+            )
         elif kind == "lock_held":
             holders = msg.get("holders") or []
             if holders:
-                desc = "、".join(f"{h['comm']} (PID {h['pid']})" for h in holders[:3])
-                self._show_banner(f"APT/dpkg 锁正被 {desc} 占用", "重试", "retry-last")
+                desc = ", ".join(f"{h['comm']} (PID {h['pid']})" for h in holders[:3])
+                self._show_banner(
+                    _("APT/dpkg lock is held by {holders}").format(holders=desc),
+                    _("Retry"),
+                    "retry-last",
+                )
             else:
-                self._show_banner("APT/dpkg 锁正被其他进程占用，请稍候重试", "重试", "retry-last")
+                self._show_banner(
+                    _("APT/dpkg lock is held by another process; please wait and retry"),
+                    _("Retry"),
+                    "retry-last",
+                )
         elif kind == "stale_index":
             if not self.last_action.startswith("update-") and self.last_action not in ("remove", "purge", "repair-dpkg"):
-                self._show_banner("软件源索引可能已过期，可更新源后重试安装", "更新源并重试", "update-retry")
+                self._show_banner(
+                    _("Package index may be outdated; refresh sources and retry"),
+                    _("Update & Retry"),
+                    "update-retry",
+                )
 
     def _on_action_finished(self, rc: int) -> bool:
         self._set_busy(False)
         if rc == 0:
             self.progress_bar.set_fraction(1.0)
-            self.progress_label.set_text("✅ 操作完成")
-            self.log_expander.set_subtitle("已完成（点击查看日志）")
-            self.toast_overlay.add_toast(Adw.Toast(title="操作成功完成"))
+            self.progress_label.set_text(_("✅ Completed"))
+            self.log_expander.set_subtitle(esc(_("Finished (click to view log)")))
+            self.toast_overlay.add_toast(Adw.Toast(title=_("Operation completed successfully")))
         elif rc in (126, 127):
             self.progress_box.set_visible(False)
-            self.log_expander.set_subtitle("已取消授权")
-            self.toast_overlay.add_toast(Adw.Toast(title="已取消密码授权"))
+            self.log_expander.set_subtitle(esc(_("Authorization cancelled")))
+            self.toast_overlay.add_toast(Adw.Toast(title=_("Administrator authorization cancelled")))
         else:
-            self.progress_label.set_text(f"❌ 操作失败 (退出码: {rc})")
-            self.log_expander.set_subtitle("出错，请查看详情")
+            self.progress_label.set_text(_("❌ Failed (exit code: {code})").format(code=rc))
+            self.log_expander.set_subtitle(esc(_("Error occurred; click to view details")))
             self.log_expander.set_expanded(True)
             if (
                 not self.banner.get_revealed()
                 and not self.last_action.startswith("update-")
                 and self.last_action not in ("remove", "purge", "repair-dpkg")
             ):
-                self._show_banner("安装未成功，可尝试更新软件源后重试", "更新源并重试", "update-retry")
-            self.toast_overlay.add_toast(Adw.Toast(title=f"操作失败 (退出码: {rc})"))
+                self._show_banner(
+                    _("Installation failed; try refreshing apt sources and retrying"),
+                    _("Update & Retry"),
+                    "update-retry",
+                )
+            self.toast_overlay.add_toast(Adw.Toast(title=_("Operation failed (exit code: {code})").format(code=rc)))
 
         if self.deb_info and rc not in (126, 127):
             seq = self._load_seq
@@ -1788,7 +1880,9 @@ class DebInstallerWindow(Adw.ApplicationWindow):
 
     def _on_close_request(self, _win: Adw.ApplicationWindow) -> bool:
         if self.busy:
-            self.toast_overlay.add_toast(Adw.Toast(title="正在执行 apt 操作，请等待完成以免损坏软件包状态"))
+            self.toast_overlay.add_toast(
+                Adw.Toast(title=_("An apt operation is still running; please wait so package state stays consistent"))
+            )
             return True
         return False
 

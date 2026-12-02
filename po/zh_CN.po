@@ -1,0 +1,740 @@
+# Chinese (Simplified) translations for DebPilot.
+# Copyright (C) 2026 DebPilot Contributors
+# This file is distributed under the same license as the DebPilot package.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: DebPilot 0.4.0\n"
+"Report-Msgid-Bugs-To: https://github.com/jiujiujiur0000/DebPilot/issues\n"
+"POT-Creation-Date: 2026-12-02 16:50+0800\n"
+"PO-Revision-Date: 2026-12-02 16:55+0800\n"
+"Last-Translator: DebPilot Contributors\n"
+"Language-Team: Chinese (Simplified)\n"
+"Language: zh_CN\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: bin/debpilot:186 bin/debpilot:626 bin/debpilot:627 bin/debpilot:1336
+#: bin/debpilot-cli:75
+msgid "Unknown"
+msgstr "未知"
+
+#: bin/debpilot:590 bin/debpilot:591
+msgid "No summary"
+msgstr "无简介"
+
+#: bin/debpilot:614
+#, python-brace-format
+msgid "File not found: {path}"
+msgstr "文件不存在: {path}"
+
+#: bin/debpilot:618
+msgid "Not a valid .deb package archive"
+msgstr "不是有效的 .deb 软件包归档"
+
+#: bin/debpilot:624
+msgid "Unable to read package name (empty Package field)"
+msgstr "无法解析软件包名 (Package 字段为空)"
+
+#: bin/debpilot:628
+msgid "Not provided"
+msgstr "未提供"
+
+#: bin/debpilot:724 libexec/debpilot-root-helper:139
+msgid "Package Configuration"
+msgstr "软件包配置"
+
+#: bin/debpilot:738
+msgid "Back / Cancel"
+msgstr "返回 / 取消"
+
+#: bin/debpilot:742
+msgid "OK"
+msgstr "确定"
+
+#: bin/debpilot:793
+msgid "Yes / Accept"
+msgstr "是 / 同意"
+
+#: bin/debpilot:794
+msgid "No / Decline"
+msgstr "否 / 拒绝"
+
+#: bin/debpilot:926
+msgid "Open another .deb file"
+msgstr "打开其他 .deb 文件"
+
+#: bin/debpilot:932
+msgid "Refresh apt sources before install (apt update)"
+msgstr "安装前刷新软件源 (apt update)"
+
+#: bin/debpilot:933
+msgid "Set as default .deb handler"
+msgstr "设为 .deb 默认打开方式"
+
+#: bin/debpilot:937
+msgid "About DebPilot"
+msgstr "关于 DebPilot"
+
+#: bin/debpilot:943
+msgid "Menu"
+msgstr "菜单"
+
+#: bin/debpilot:966
+msgid "DebPilot is not currently the default handler for .deb files"
+msgstr "当前 DebPilot 尚未设为 .deb 文件的默认打开方式"
+
+#: bin/debpilot:974
+msgid "Set as Default"
+msgstr "设为默认"
+
+#: bin/debpilot:981
+msgid "Do not ask again"
+msgstr "不再提示"
+
+#: bin/debpilot:1001
+msgid "DebPilot · APT Installer"
+msgstr "DebPilot · APT 安装器"
+
+#: bin/debpilot:1003
+msgid ""
+"Choose a .deb package or drag and drop it into this window.\n"
+"Powered directly by native apt with dependency analysis, debconf dialogs, "
+"and one-click recovery."
+msgstr ""
+"选择或拖入 .deb 软件包到此窗口。\n"
+"直接调用原生 apt 安装，支持依赖分析、交互配置与故障一键修复。"
+
+#: bin/debpilot:1007
+msgid "Choose .deb File…"
+msgstr "选择 .deb 文件…"
+
+#: bin/debpilot:1017
+msgid "Unable to Read Package"
+msgstr "无法读取软件包"
+
+#: bin/debpilot:1020
+msgid "Open Another File…"
+msgstr "打开其他文件…"
+
+#: bin/debpilot:1058 bin/debpilot:1350
+msgid "Install"
+msgstr "安装"
+
+#: bin/debpilot:1064 bin/debpilot:1354
+msgid "Uninstall"
+msgstr "卸载"
+
+#: bin/debpilot:1083
+msgid "Package Information"
+msgstr "软件包信息"
+
+#: bin/debpilot:1084 bin/debpilot-cli:97
+msgid "Version"
+msgstr "版本"
+
+#: bin/debpilot:1085 bin/debpilot-cli:98
+msgid "Architecture"
+msgstr "架构"
+
+#: bin/debpilot:1086
+msgid "Size"
+msgstr "大小"
+
+#: bin/debpilot:1087
+msgid "Maintainer"
+msgstr "维护者"
+
+#: bin/debpilot:1088
+msgid "Package Path"
+msgstr "包路径"
+
+#: bin/debpilot:1094
+msgid "APT Dependency Analysis"
+msgstr "APT 依赖分析"
+
+#: bin/debpilot:1096 bin/debpilot:1295
+msgid "Analyzing dependencies…"
+msgstr "正在分析依赖关系…"
+
+#: bin/debpilot:1097 bin/debpilot:1296
+msgid "Checking with apt-get --simulate"
+msgstr "使用 apt-get --simulate 检查中"
+
+#: bin/debpilot:1114
+msgid "Details"
+msgstr "详细列表"
+
+#: bin/debpilot:1131
+msgid "Execution Log & Terminal Input"
+msgstr "执行日志与终端交互"
+
+#: bin/debpilot:1133
+msgid "APT Output Details"
+msgstr "APT 详细输出"
+
+#: bin/debpilot:1134
+msgid "Expand to view full output and interactive prompt bar"
+msgstr "展开查看完整过程及手动输入栏"
+
+#: bin/debpilot:1158
+msgid "Send input to background terminal (e.g. y / n / option), press Enter…"
+msgstr "向后台终端发送输入 (如 y / n / 选项)，回车发送…"
+
+#: bin/debpilot:1164
+msgid "Enter"
+msgstr "回车"
+
+#: bin/debpilot:1169
+msgid "Send"
+msgstr "发送"
+
+#: bin/debpilot:1207
+msgid "An operation is in progress, please wait"
+msgstr "正在执行操作，请等待完成"
+
+#: bin/debpilot:1213
+msgid "Please drop a .deb package file"
+msgstr "请拖入 .deb 格式的软件包文件"
+
+#: bin/debpilot:1219
+msgid "Choose .deb Package"
+msgstr "选择 .deb 软件包"
+
+#: bin/debpilot:1221
+msgid "Debian Packages (*.deb)"
+msgstr "Debian 软件包 (*.deb)"
+
+#: bin/debpilot:1245
+#, python-brace-format
+msgid "Extracted package icon: /{path}"
+msgstr "已提取包内应用图标: /{path}"
+
+#: bin/debpilot:1247
+msgid "Extracted application icon from package"
+msgstr "已提取软件包内应用图标"
+
+#: bin/debpilot:1255
+#, python-brace-format
+msgid "Theme icon: {name}"
+msgstr "已识别图标名: {name}"
+
+#: bin/debpilot:1270
+msgid "No standalone application icon found; showing default package icon"
+msgstr "未找到独立应用图标，显示默认软件包图标"
+
+#: bin/debpilot:1277
+msgid "Not run yet"
+msgstr "尚未执行"
+
+#: bin/debpilot:1298
+msgid "Analyzing…"
+msgstr "分析中…"
+
+#: bin/debpilot:1323
+msgid "New Install"
+msgstr "全新安装"
+
+#: bin/debpilot:1325
+#, python-brace-format
+msgid "Upgrade ({installed} → {version})"
+msgstr "可升级 ({installed} → {version})"
+
+#: bin/debpilot:1328
+msgid "Same Version Installed"
+msgstr "已安装相同版本"
+
+#: bin/debpilot:1330
+#, python-brace-format
+msgid "Downgrade ({installed} → {version})"
+msgstr "降级版本 ({installed} → {version})"
+
+#: bin/debpilot:1333
+#, python-brace-format
+msgid "Broken / Partial ({status})"
+msgstr "异常/半安装 ({status})"
+
+#: bin/debpilot:1334
+msgid "Removed (Residual Config)"
+msgstr "已卸载 (保留配置文件)"
+
+#: bin/debpilot:1343 bin/debpilot:1348
+msgid "Install Package"
+msgstr "安装软件包"
+
+#: bin/debpilot:1344
+msgid "Upgrade Package"
+msgstr "升级软件包"
+
+#: bin/debpilot:1345
+msgid "Reinstall Package"
+msgstr "重新安装"
+
+#: bin/debpilot:1346
+msgid "Downgrade Package"
+msgstr "降级安装"
+
+#: bin/debpilot:1347
+msgid "Repair & Install"
+msgstr "修复并安装"
+
+#: bin/debpilot:1354 bin/debpilot:1574
+msgid "Purge Config"
+msgstr "清理配置"
+
+#: bin/debpilot:1360
+#, python-brace-format
+msgid "{version} (residual config from {installed})"
+msgstr "{version} (残留 {installed} 的配置文件)"
+
+#: bin/debpilot:1364
+#, python-brace-format
+msgid "{version} (residual config files present)"
+msgstr "{version} (存在残留配置文件)"
+
+#: bin/debpilot:1367
+#, python-brace-format
+msgid "{version} (installed: {installed})"
+msgstr "{version} (本机已装 {installed})"
+
+#: bin/debpilot:1375
+#, python-brace-format
+msgid "Package {file_size}  /  Installed {inst_size}"
+msgstr "安装包 {file_size}  /  安装占用 {inst_size}"
+
+#: bin/debpilot:1391
+msgid "Dependency simulation failed"
+msgstr "依赖预检未通过"
+
+#: bin/debpilot:1392
+msgid "Expand for details, or try refreshing apt sources"
+msgstr "请展开下方详情，或尝试刷新软件源后安装"
+
+#: bin/debpilot:1393
+msgid "Unknown simulation error"
+msgstr "未知预检错误"
+
+#: bin/debpilot:1397
+msgid "Previous dpkg run was interrupted and must be repaired first"
+msgstr "检测到上次 dpkg 安装被中断，需要先修复再继续"
+
+#: bin/debpilot:1398 bin/debpilot:1808
+msgid "Repair dpkg"
+msgstr "修复 dpkg"
+
+#: bin/debpilot:1403
+msgid "Dependency resolution failed; package index may be outdated"
+msgstr "依赖解析失败，可能是本地 apt 软件源索引已过期"
+
+#: bin/debpilot:1404
+msgid "Update & Install"
+msgstr "更新源并安装"
+
+#: bin/debpilot:1412
+#, python-brace-format
+msgid "{count} new dependencies"
+msgstr "需新安装 {count} 个依赖包"
+
+#: bin/debpilot:1413
+msgid ""
+"Packages to be installed:\n"
+"  "
+msgstr ""
+"将新安装以下软件包:\n"
+"  "
+
+#: bin/debpilot:1415
+#, python-brace-format
+msgid "{count} packages to upgrade"
+msgstr "将升级 {count} 个包"
+
+#: bin/debpilot:1416
+msgid ""
+"Packages to be upgraded:\n"
+"  "
+msgstr ""
+"将升级以下软件包:\n"
+"  "
+
+#: bin/debpilot:1418
+#, python-brace-format
+msgid "{count} conflicting packages to remove"
+msgstr "警告: 将卸载 {count} 个冲突包"
+
+#: bin/debpilot:1419
+msgid ""
+"⚠ Conflicting packages to be removed:\n"
+"  "
+msgstr ""
+"⚠ 将移除以下冲突软件包:\n"
+"  "
+
+#: bin/debpilot:1422
+msgid "All dependencies satisfied"
+msgstr "所有依赖已满足"
+
+#: bin/debpilot:1423
+msgid "No additional packages required"
+msgstr "无需额外安装其他软件包"
+
+#: bin/debpilot:1425
+#, python-brace-format
+msgid "Declared dependencies: {deps}"
+msgstr "包声明依赖: {deps}"
+
+#: bin/debpilot:1425
+msgid "None"
+msgstr "无"
+
+#: bin/debpilot:1429
+msgid "Click to expand dependency list"
+msgstr "点击展开详细包列表"
+
+#: bin/debpilot:1468
+msgid ""
+"Modern GTK4/Libadwaita GUI installer for local .deb packages powered by "
+"native apt & dpkg."
+msgstr "基于原生 apt 与 dpkg 的现代 GTK4/Libadwaita 本地 .deb 图形化安装器。"
+
+#: bin/debpilot:1483
+msgid "DebPilot set as default handler for .deb files"
+msgstr "已将 DebPilot 设为 .deb 文件默认打开方式"
+
+#: bin/debpilot:1485
+msgid "Failed to set default handler; please set it via file manager"
+msgstr "未能写入默认关联，请通过文件管理器手动设置"
+
+#: bin/debpilot:1523
+#, python-brace-format
+msgid ""
+"{pkg} {installed} is currently installed. Continuing will downgrade it to "
+"{version}."
+msgstr "当前已安装 {pkg} {installed}，继续操作将降级为 {version}。"
+
+#: bin/debpilot:1531
+msgid ""
+"Due to dependency conflicts, the following packages will be removed:\n"
+"• "
+msgstr ""
+"注意: 由于依赖冲突，以下已安装软件包将被卸载:\n"
+"• "
+
+#: bin/debpilot:1540
+msgid "Continue Installation?"
+msgstr "确认继续安装？"
+
+#: bin/debpilot:1543 bin/debpilot:1573 bin/debpilot:1594
+msgid "Cancel"
+msgstr "取消"
+
+#: bin/debpilot:1544
+msgid "Continue"
+msgstr "继续"
+
+#: bin/debpilot:1570
+#, python-brace-format
+msgid "Purge residual config for {pkg}?"
+msgstr "清理 {pkg} 的残留配置？"
+
+#: bin/debpilot:1571
+msgid ""
+"This package is removed but still has configuration files. apt-get purge "
+"will remove them completely."
+msgstr "该软件包已卸载但仍保留配置文件，执行 apt-get purge 将彻底删除这些配置文件。"
+
+#: bin/debpilot:1582
+#, python-brace-format
+msgid "Uninstall {pkg}?"
+msgstr "确定要卸载 {pkg} 吗？"
+
+#: bin/debpilot:1583
+msgid ""
+"By default, apt-get remove uninstalls the package while keeping "
+"configuration files. Enable Purge below to delete configuration files as "
+"well."
+msgstr "默认仅卸载软件程序并保留配置文件；如需一并删除配置，请开启下方“彻底清理配置”。"
+
+#: bin/debpilot:1588
+msgid "Purge configuration files"
+msgstr "彻底清理配置文件 (Purge)"
+
+#: bin/debpilot:1589
+msgid "Run apt-get purge to remove /etc/ configuration files and state data"
+msgstr "使用 apt-get purge 移除 /etc/ 下的配置与状态文件"
+
+#: bin/debpilot:1595 bin/debpilot:1601
+msgid "Uninstall Only"
+msgstr "仅卸载"
+
+#: bin/debpilot:1601
+msgid "Purge Completely"
+msgstr "彻底卸载 (Purge)"
+
+#: bin/debpilot:1633
+msgid "Waiting for administrator authorization…"
+msgstr "正在请求管理员授权…"
+
+#: bin/debpilot:1635
+msgid "Running…"
+msgstr "执行中…"
+
+#: bin/debpilot:1690
+#, python-brace-format
+msgid "Failed to start privileged helper: {err}"
+msgstr "无法启动特权助手: {err}"
+
+#: bin/debpilot:1718
+msgid "(Configuration file conflict detected; inspect log or choose an action)"
+msgstr "(检测到配置文件冲突，请查看日志或在弹窗中选择操作)"
+
+#: bin/debpilot:1722
+msgid "Terminal prompt waiting for input — enter response in the log bar below"
+msgstr "后台正在等待终端输入，请展开下方日志栏回复"
+
+#: bin/debpilot:1738
+msgid "Waiting for package configuration…"
+msgstr "等待用户完成配置向导…"
+
+#: bin/debpilot:1742
+msgid "Continuing installation…"
+msgstr "继续执行安装…"
+
+#: bin/debpilot:1753
+msgid "Configuration File Conflict"
+msgstr "配置文件冲突"
+
+#: bin/debpilot:1755
+#, python-brace-format
+msgid ""
+"The configuration file {path} has been modified locally and differs from the "
+"package version.\n"
+"\n"
+"Keeping your local file is recommended, or choose View Diff to inspect "
+"changes."
+msgstr ""
+"配置文件 {path} 已被本机修改，与软件包内版本不同。\n"
+"\n"
+"建议保留本机当前配置，也可先查看差异。"
+
+#: bin/debpilot:1759
+msgid "Keep Local (N)"
+msgstr "保留本地配置 (N)"
+
+#: bin/debpilot:1760
+msgid "View Diff (D)"
+msgstr "查看差异 (D)"
+
+#: bin/debpilot:1761
+msgid "Use Package Version (Y)"
+msgstr "使用软件包版本 (Y)"
+
+#: bin/debpilot:1795
+#, python-brace-format
+msgid "Downloading: {msg}"
+msgstr "正在下载: {msg}"
+
+#: bin/debpilot:1801
+#, python-brace-format
+msgid "[dpkg error] {msg}"
+msgstr "[dpkg 错误] {msg}"
+
+#: bin/debpilot:1807
+msgid ""
+"Previous dpkg installation was interrupted; repair is required before "
+"continuing"
+msgstr "上次 dpkg 安装意外中断，需先修复后再继续"
+
+#: bin/debpilot:1816
+#, python-brace-format
+msgid "APT/dpkg lock is held by {holders}"
+msgstr "APT/dpkg 锁正被 {holders} 占用"
+
+#: bin/debpilot:1817 bin/debpilot:1823
+msgid "Retry"
+msgstr "重试"
+
+#: bin/debpilot:1822
+msgid "APT/dpkg lock is held by another process; please wait and retry"
+msgstr "APT/dpkg 锁正被其他进程占用，请稍候重试"
+
+#: bin/debpilot:1829
+msgid "Package index may be outdated; refresh sources and retry"
+msgstr "可能是软件源索引过期导致下载或依赖失败，建议刷新源后重试"
+
+#: bin/debpilot:1830 bin/debpilot:1856
+msgid "Update & Retry"
+msgstr "更新源并重试"
+
+#: bin/debpilot:1838
+msgid "✅ Completed"
+msgstr "✅ 操作完成"
+
+#: bin/debpilot:1839
+msgid "Finished (click to view log)"
+msgstr "已结束（点击下方展开日志）"
+
+#: bin/debpilot:1840
+msgid "Operation completed successfully"
+msgstr "操作已成功完成"
+
+#: bin/debpilot:1843
+msgid "Authorization cancelled"
+msgstr "已取消授权"
+
+#: bin/debpilot:1844
+msgid "Administrator authorization cancelled"
+msgstr "用户取消了管理员授权"
+
+#: bin/debpilot:1846
+#, python-brace-format
+msgid "❌ Failed (exit code: {code})"
+msgstr "❌ 执行失败 (退出码: {code})"
+
+#: bin/debpilot:1847
+msgid "Error occurred; click to view details"
+msgstr "发生错误，请点击展开详细信息"
+
+#: bin/debpilot:1855
+msgid "Installation failed; try refreshing apt sources and retrying"
+msgstr "安装失败，可尝试刷新软件源后重试"
+
+#: bin/debpilot:1859
+#, python-brace-format
+msgid "Operation failed (exit code: {code})"
+msgstr "操作失败 (退出码: {code})"
+
+#: bin/debpilot:1882
+msgid ""
+"An apt operation is still running; please wait so package state stays "
+"consistent"
+msgstr "当前有 apt 操作正在执行，请稍候完成，以免破坏包状态"
+
+#: libexec/debpilot-root-helper:341
+msgid "Unknown process"
+msgstr "未知进程"
+
+#: libexec/debpilot-root-helper:599
+msgid "Usage error: <action> <target> required"
+msgstr "用法错误: 需要 <action> <target>"
+
+#: libexec/debpilot-root-helper:607
+msgid "Repairing interrupted dpkg configuration (dpkg --configure -a)..."
+msgstr "正在修复中断的 dpkg 配置 (dpkg --configure -a)..."
+
+#: libexec/debpilot-root-helper:610
+msgid "Checking and repairing broken dependencies (apt-get install -f)..."
+msgstr "正在检查并补全依赖 (apt-get install -f)..."
+
+#: libexec/debpilot-root-helper:626
+#, python-brace-format
+msgid "Error: Invalid .deb file path: {path}"
+msgstr "错误: 无效的 .deb 文件路径: {path}"
+
+#: libexec/debpilot-root-helper:631
+msgid "Updating package index (apt-get update)..."
+msgstr "正在更新软件源索引 (apt-get update)..."
+
+#: libexec/debpilot-root-helper:638
+msgid "Installing package..."
+msgstr "正在安装软件包..."
+
+#: libexec/debpilot-root-helper:653
+#, python-brace-format
+msgid "Error: Invalid package name: {pkg}"
+msgstr "错误: 非法的软件包名称: {pkg}"
+
+#: libexec/debpilot-root-helper:657
+#, python-brace-format
+msgid "Purging package and configuration files ({pkg})..."
+msgstr "正在彻底卸载并清理配置 {pkg}..."
+
+#: libexec/debpilot-root-helper:660
+#, python-brace-format
+msgid "Removing package {pkg}..."
+msgstr "正在卸载 {pkg}..."
+
+#: libexec/debpilot-root-helper:667
+#, python-brace-format
+msgid "Error: Unknown action {action}"
+msgstr "错误: 未知操作 {action}"
+
+#: bin/debpilot-cli:22
+msgid "Press any key to close window..."
+msgstr "按任意键关闭窗口..."
+
+#: bin/debpilot-cli:50
+msgid "Usage: %s <package.deb>"
+msgstr "用法: %s <package.deb>"
+
+#: bin/debpilot-cli:51
+msgid "Hint: Double-click a .deb file or open it from your file manager."
+msgstr "提示: 请双击 .deb 文件或通过文件管理器右键“打开方式”调用。"
+
+#: bin/debpilot-cli:66
+msgid "File not found: %s"
+msgstr "找不到文件: %s"
+
+#: bin/debpilot-cli:71
+msgid "Not a valid .deb package: %s"
+msgstr "这不是一个有效的 .deb 软件包: %s"
+
+#: bin/debpilot-cli:85
+msgid "Installed (%s)"
+msgstr "已安装 (%s)"
+
+#: bin/debpilot-cli:87
+msgid "State %s (%s)"
+msgstr "状态 %s (%s)"
+
+#: bin/debpilot-cli:90
+msgid "Not installed"
+msgstr "未安装"
+
+#: bin/debpilot-cli:94
+msgid "DebPilot CLI · APT Local DEB Installer"
+msgstr "DebPilot CLI · APT 本地 DEB 安装器"
+
+#: bin/debpilot-cli:96
+msgid "Package"
+msgstr "软件包"
+
+#: bin/debpilot-cli:99
+msgid "Status"
+msgstr "当前状态"
+
+#: bin/debpilot-cli:101
+msgid "Description"
+msgstr "简介"
+
+#: bin/debpilot-cli:103
+msgid "File"
+msgstr "文件"
+
+#: bin/debpilot-cli:116
+msgid "Installation did not complete (exit code: %s)."
+msgstr "安装未完成 (退出码: %s)。"
+
+#: bin/debpilot-cli:117
+msgid "If you entered n to cancel, press Enter to close;"
+msgstr "如果是因为你输入了 n 取消，直接回车即可关闭；"
+
+#: bin/debpilot-cli:118
+msgid ""
+"If dependencies were missing due to stale cache, enter r to update index and "
+"retry."
+msgstr "如果是因为源缓存过期导致找不到依赖，可输入 r 更新源后重试。"
+
+#: bin/debpilot-cli:119
+msgid ""
+"Enter r to run sudo apt update and retry, or press Enter to close [r/Enter]: "
+msgstr "输入 r 执行 sudo apt update 并重试，直接回车关闭 [r/Enter]: "
+
+#: bin/debpilot-cli:130
+msgid "Done!"
+msgstr "完成！"
+
+#: bin/debpilot-cli:132
+msgid "Finished (exit code: %s)"
+msgstr "已结束 (退出码: %s)"

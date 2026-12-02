@@ -566,13 +566,18 @@ def main() -> int:
         emit({"type": "exit", "code": rc})
         return rc
 
-    if action == "remove":
+    if action in ("remove", "purge"):
         if not VALID_PKG_RE.match(target):
             emit({"type": "log", "text": f"错误: 非法的软件包名称: {target}", "newline": True})
             emit({"type": "exit", "code": 2})
             return 2
-        emit({"type": "phase", "text": f"正在卸载 {target}..."})
-        rc, log_text = run_cmd(["apt-get", "remove", "-y", target], env, use_status_fd=True)
+        if action == "purge":
+            emit({"type": "phase", "text": f"正在彻底卸载并清理配置 {target}..."})
+            cmd = ["apt-get", "purge", "-y", target]
+        else:
+            emit({"type": "phase", "text": f"正在卸载 {target}..."})
+            cmd = ["apt-get", "remove", "-y", target]
+        rc, log_text = run_cmd(cmd, env, use_status_fd=True)
         emit_diagnostics(rc, log_text)
         emit({"type": "exit", "code": rc})
         return rc

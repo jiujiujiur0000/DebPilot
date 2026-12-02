@@ -4,15 +4,18 @@
 from __future__ import annotations
 
 from importlib.machinery import SourceFileLoader
+import base64
 import json
 import os
 from pathlib import Path
 import selectors
 import subprocess
+import sys
 import tempfile
 import threading
 import time
 import unittest
+from unittest import mock
 
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -21,6 +24,46 @@ GUI_PATH = REPO_ROOT / "bin" / "debpilot"
 
 helper = SourceFileLoader("debpilot_root_helper", str(HELPER_PATH)).load_module()
 gui = SourceFileLoader("debpilot_gui", str(GUI_PATH)).load_module()
+
+
+# 1x1 transparent PNG
+SAMPLE_PNG = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+)
+SAMPLE_SVG = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill="#3584e4"/></svg>'
+
+
+def build_test_deb(
+    tmpdir: str | Path,
+    package: str = "demo-test",
+    version: str = "1.2.3",
+    files: dict[str, bytes] | None = None,
+    symlinks: dict[str, str] | None = None,
+) -> Path:
+    pkg_root = Path(tmpdir) / f"{package}_{version}"
+    (pkg_root / "DEBIAN").mkdir(parents=True, exist_ok=True)
+    (pkg_root / "usr" / "bin").mkdir(parents=True, exist_ok=True)
+    (pkg_root / "DEBIAN" / "control").write_text(
+        f"Package: {package}\n"
+        f"Version: {version}\n"
+        "Architecture: all\n"
+        "Maintainer: Tester <test@example.com>\n"
+        "Installed-Size: 16\n"
+        "Description: Short summary line\n"
+        " Extended details line\n",
+        encoding="utf-8",
+    )
+    for rel, data in (files or {}).items():
+        target = pkg_root / rel.lstrip("/")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+    for rel, link_target in (symlinks or {}).items():
+        target = pkg_root / rel.lstrip("/")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        os.symlink(link_target, target)
+    deb_file = Path(tmpdir) / f"{package}_{version}_all.deb"
+    subprocess.run(["dpkg-deb", "--build", str(pkg_root), str(deb_file)], check=True, capture_output=True)
+    return deb_file
 
 
 class TestDebPilotBackend(unittest.TestCase):
@@ -136,26 +179,186 @@ print "PERL_OK:$cap:$go_ret:$gval\n";
 
     def test_inspect_real_built_deb_structure(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
-            pkg_root = Path(tmpdir) / "pkg"
-            (pkg_root / "DEBIAN").mkdir(parents=True)
-            (pkg_root / "usr" / "bin").mkdir(parents=True)
-            (pkg_root / "DEBIAN" / "control").write_text(
-                "Package: demo-test\n"
-                "Version: 1.2.3\n"
-                "Architecture: all\n"
-                "Maintainer: Tester <test@example.com>\n"
-                "Installed-Size: 16\n"
-                "Description: Short summary line\n"
-                " Extended details line\n",
-                encoding="utf-8",
-            )
-            deb_file = Path(tmpdir) / "demo-test_1.2.3_all.deb"
-            subprocess.run(["dpkg-deb", "--build", str(pkg_root), str(deb_file)], check=True, capture_output=True)
+            deb_file = build_test_deb(tmpdir)
             info = gui.inspect_deb(str(deb_file))
             self.assertEqual(info.package, "demo-test")
             self.assertEqual(info.version, "1.2.3")
             self.assertEqual(info.summary, "Short summary line")
+            self.assertEqual(info.description, "Extended details line")
             self.assertEqual(info.relation, "new")
+
+    def test_parse_deb_description_and_simulate_excludes_self(self) -> None:
+        # Single-line description should not duplicate into extended description
+        s1, d1 = gui._parse_deb_description("Single summary only")
+        self.assertEqual(s1, "Single summary only")
+        self.assertEqual(d1, "")
+
+        # Multi-paragraph description joins soft wraps and omits summary line
+        s2, d2 = gui._parse_deb_description("Summary line\n Para one line A\n Para one line B\n .\n Para two\n")
+        self.assertEqual(s2, "Summary line")
+        self.assertEqual(d2, "Para one line A Para one line B\n\nPara two")
+
+        # simulate_apt must exclude target package itself from sim_upgrade / sim_install
+        info = gui.DebInfo(
+            path="/tmp/splayer-next.deb",
+            package="splayer-next",
+            version="1.2.1",
+            arch="amd64",
+            maintainer="imsyy.top",
+            homepage="",
+            installed_size="318.9 MB",
+            file_size="105.1 MB",
+            summary="Music player",
+            description="",
+            depends="",
+            installed_version="1.2.1",
+            installed_status="ii",
+            relation="same",
+        )
+        fake_stdout = (
+            "Inst splayer-next [1.2.1] (1.2.1 local-deb [amd64])\n"
+            "Inst libfoo1 (1.0-1 ubuntu [amd64])\n"
+            "Inst libbar2 [0.9] (1.0 ubuntu [amd64])\n"
+        )
+        with mock.patch.object(
+            gui.subprocess,
+            "run",
+            return_value=subprocess.CompletedProcess(["apt-get"], 0, stdout=fake_stdout, stderr=""),
+        ):
+            updated = gui.simulate_apt(info)
+        self.assertTrue(updated.sim_ok)
+        self.assertEqual(updated.sim_install, ["libfoo1"])
+        self.assertEqual(updated.sim_upgrade, ["libbar2"])
+
+    def test_inspect_deb_rc_and_un_status(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            deb_file = build_test_deb(tmpdir, package="rc-demo", version="2.0.0")
+            orig_run = gui.subprocess.run
+
+            def fake_run(cmd, *args, **kwargs):
+                if cmd and cmd[0] == "dpkg-query":
+                    return subprocess.CompletedProcess(cmd, 0, stdout="rc \t1.9.0\n", stderr="")
+                return orig_run(cmd, *args, **kwargs)
+
+            with mock.patch.object(gui.subprocess, "run", side_effect=fake_run):
+                info = gui.inspect_deb(str(deb_file))
+            self.assertEqual(info.relation, "rc")
+            self.assertEqual(info.installed_version, "1.9.0")
+
+            def fake_run_un(cmd, *args, **kwargs):
+                if cmd and cmd[0] == "dpkg-query":
+                    return subprocess.CompletedProcess(cmd, 0, stdout="un \t\n", stderr="")
+                return orig_run(cmd, *args, **kwargs)
+
+            with mock.patch.object(gui.subprocess, "run", side_effect=fake_run_un):
+                info_un = gui.inspect_deb(str(deb_file))
+            self.assertEqual(info_un.relation, "new")
+            self.assertIsNone(info_un.installed_version)
+
+    def test_extract_icon_from_desktop_prefers_scalable_over_small_png(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            deb_file = build_test_deb(
+                tmpdir,
+                package="cool-player",
+                files={
+                    "usr/share/applications/cool.desktop": (
+                        "[Desktop Entry]\n"
+                        "Type=Application\n"
+                        "Name=Cool Player\n"
+                        "Icon=cool-brand\n"
+                    ).encode("utf-8"),
+                    "usr/share/icons/hicolor/16x16/apps/cool-brand.png": SAMPLE_PNG,
+                    "usr/share/icons/hicolor/scalable/apps/cool-brand.svg": SAMPLE_SVG,
+                },
+            )
+            icon = gui.extract_deb_icon(str(deb_file), "cool-player")
+            self.assertIsNotNone(icon)
+            assert icon is not None
+            self.assertEqual(icon.ext, ".svg")
+            self.assertEqual(icon.data, SAMPLE_SVG)
+            self.assertEqual(icon.source_path, "usr/share/icons/hicolor/scalable/apps/cool-brand.svg")
+
+    def test_extract_icon_absolute_path_and_symlink_target(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            deb_file = build_test_deb(
+                tmpdir,
+                package="vendor-app",
+                files={
+                    "opt/vendor/assets/logo.png": SAMPLE_PNG,
+                    "usr/share/applications/vendor.desktop": (
+                        "[Desktop Entry]\n"
+                        "Type=Application\n"
+                        "Name=Vendor\n"
+                        'Icon="/opt/vendor/assets/logo.png"\n'
+                    ).encode("utf-8"),
+                },
+            )
+            icon = gui.extract_deb_icon(str(deb_file), "vendor-app")
+            self.assertIsNotNone(icon)
+            assert icon is not None
+            self.assertEqual(icon.ext, ".png")
+            self.assertEqual(icon.data, SAMPLE_PNG)
+            self.assertEqual(icon.source_path, "opt/vendor/assets/logo.png")
+
+            # Also verify symlink inside hicolor pointing to /opt/
+            deb_sym = build_test_deb(
+                tmpdir,
+                package="sym-app",
+                files={
+                    "opt/sym/raw.svg": SAMPLE_SVG,
+                    "usr/share/applications/sym.desktop": b"[Desktop Entry]\nType=Application\nIcon=sym-icon\n",
+                },
+                symlinks={
+                    "usr/share/icons/hicolor/scalable/apps/sym-icon.svg": "../../../../../../opt/sym/raw.svg",
+                },
+            )
+            sym_icon = gui.extract_deb_icon(str(deb_sym), "sym-app")
+            self.assertIsNotNone(sym_icon)
+            assert sym_icon is not None
+            self.assertEqual(sym_icon.ext, ".svg")
+            self.assertEqual(sym_icon.data, SAMPLE_SVG)
+
+    def test_extract_icon_fallback_and_missing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            # No .desktop, icon matches normalized package name in pixmaps
+            deb_pix = build_test_deb(
+                tmpdir,
+                package="my-tool",
+                files={"usr/share/pixmaps/My_Tool.png": SAMPLE_PNG},
+            )
+            icon = gui.extract_deb_icon(str(deb_pix), "my-tool")
+            self.assertIsNotNone(icon)
+            assert icon is not None
+            self.assertEqual(icon.data, SAMPLE_PNG)
+
+            # .desktop points to a system theme icon not shipped inside .deb
+            deb_theme = build_test_deb(
+                tmpdir,
+                package="term-tool",
+                files={"usr/share/applications/term.desktop": b"[Desktop Entry]\nType=Application\nIcon=utilities-terminal\n"},
+            )
+            theme_icon = gui.extract_deb_icon(str(deb_theme), "term-tool")
+            self.assertIsNotNone(theme_icon)
+            assert theme_icon is not None
+            self.assertIsNone(theme_icon.data)
+            self.assertEqual(theme_icon.theme_name, "utilities-terminal")
+
+            # Pure CLI / library deb without .desktop or icons
+            deb_none = build_test_deb(tmpdir, package="libnothing")
+            self.assertIsNone(gui.extract_deb_icon(str(deb_none), "libnothing"))
+
+    def test_root_helper_purge_dispatch_and_validation(self) -> None:
+        captured_emit: list[dict] = []
+        with mock.patch.object(helper, "emit", side_effect=captured_emit.append):
+            with mock.patch.object(sys, "argv", ["debpilot-root-helper", "purge", "bad pkg!"]):
+                rc_bad = helper.main()
+            self.assertEqual(rc_bad, 2)
+
+            with mock.patch.object(helper, "run_cmd", return_value=(0, "")) as mock_run:
+                with mock.patch.object(sys, "argv", ["debpilot-root-helper", "purge", "demo-pkg"]):
+                    rc_ok = helper.main()
+            self.assertEqual(rc_ok, 0)
+            self.assertEqual(mock_run.call_args[0][0], ["apt-get", "purge", "-y", "demo-pkg"])
 
 
 @unittest.skipUnless(
@@ -236,6 +439,101 @@ class TestDebPilotGUI(unittest.TestCase):
                     {"type": "diagnostic", "kind": "lock_held", "holders": [{"pid": "123", "comm": "apt"}]}
                 )
                 self.assertEqual(win.banner_action_kind, "retry-last")
+
+                # Test hero icon rendering (SVG, PNG, fallback)
+                win._set_hero_icon(gui.ExtractedIcon(data=SAMPLE_SVG, ext=".svg", source_path="test.svg"))
+                self.assertIsNotNone(win.hero_icon.get_paintable())
+                win._set_hero_icon(gui.ExtractedIcon(data=SAMPLE_PNG, ext=".png", source_path="test.png"))
+                self.assertIsNotNone(win.hero_icon.get_paintable())
+                win._set_hero_icon(None)
+                self.assertIsNone(win.hero_icon.get_paintable())
+                self.assertTrue(bool(win.hero_icon.get_icon_name()))
+
+                # Test uninstall + Purge switch UI and rc cleanup mode
+                installed_info = gui.DebInfo(
+                    path="/tmp/demo.deb",
+                    package="demo-app",
+                    version="1.0.0",
+                    arch="all",
+                    maintainer="Tester",
+                    homepage="",
+                    installed_size="16 KB",
+                    file_size="4 KB",
+                    summary="Demo",
+                    description="Demo desc",
+                    depends="",
+                    installed_version="1.0.0",
+                    installed_status="ii",
+                    relation="same",
+                )
+                win.deb_info = installed_info
+                win._render_info(installed_info)
+                self.assertTrue(win.desc_group.get_visible())
+                self.assertTrue(win.remove_btn.get_visible())
+                self.assertEqual(win.remove_btn.get_label(), "卸载")
+
+                # When extended description is empty, desc_group hides to avoid repeating summary
+                single_line_info = gui.DebInfo(
+                    path="/tmp/single.deb",
+                    package="single-app",
+                    version="1.0.0",
+                    arch="all",
+                    maintainer="Tester",
+                    homepage="",
+                    installed_size="16 KB",
+                    file_size="4 KB",
+                    summary="Only summary",
+                    description="",
+                    depends="",
+                )
+                win._render_info(single_line_info)
+                self.assertFalse(win.desc_group.get_visible())
+                win._render_info(installed_info)
+
+                dlg_rm, purge_row = win._build_remove_dialog(installed_info)
+                self.assertIsNotNone(purge_row)
+                assert purge_row is not None
+                self.assertFalse(purge_row.get_active())
+                self.assertEqual(dlg_rm.get_response_label("confirm"), "仅卸载")
+                purge_row.set_active(True)
+                self.assertEqual(dlg_rm.get_response_label("confirm"), "彻底卸载 (Purge)")
+
+                dispatched: list[tuple[str, str]] = []
+                with mock.patch.object(win, "_start_privileged_action", side_effect=lambda a, t: dispatched.append((a, t))):
+                    win._on_remove_confirmed("confirm", False)
+                    win._on_remove_confirmed("confirm", True)
+                self.assertEqual(dispatched, [("remove", "demo-app"), ("purge", "demo-app")])
+
+                # Residual-config (rc) state
+                rc_info = gui.DebInfo(
+                    path="/tmp/demo.deb",
+                    package="demo-app",
+                    version="1.0.0",
+                    arch="all",
+                    maintainer="Tester",
+                    homepage="",
+                    installed_size="16 KB",
+                    file_size="4 KB",
+                    summary="Demo",
+                    description="Demo desc",
+                    depends="",
+                    installed_version="0.9.0",
+                    installed_status="rc",
+                    relation="rc",
+                )
+                win.deb_info = rc_info
+                win._render_info(rc_info)
+                self.assertTrue(win.remove_btn.get_visible())
+                self.assertEqual(win.remove_btn.get_label(), "清理配置")
+                dlg_rc, rc_switch = win._build_remove_dialog(rc_info)
+                self.assertIsNone(rc_switch)
+                self.assertTrue(dlg_rc.has_response("purge"))
+
+                # Ensure stale_index diagnostic does not suggest update-retry for purge
+                win.banner.set_revealed(False)
+                win.last_action = "purge"
+                win._handle_diagnostic({"type": "diagnostic", "kind": "stale_index"})
+                self.assertFalse(win.banner.get_revealed())
             except BaseException as exc:  # pragma: no cover
                 errors.append(exc)
             finally:

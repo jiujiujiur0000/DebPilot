@@ -13,6 +13,7 @@ Exec=/usr/bin/debpilot %f
 Icon=debpilot
 Terminal=false
 StartupNotify=false
+StartupWMClass=dev.debpilot.DebPilot
 MimeType=application/vnd.debian.binary-package;application/x-deb;
 Categories=Settings;PackageManager;
 Keywords=deb;apt;dpkg;package;installer;

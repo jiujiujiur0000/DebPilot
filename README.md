@@ -4,7 +4,8 @@
 
 ## 核心特性
 
-- **秒开预检**：通过 `dpkg-deb`、`dpkg-query` 和 `apt-get --simulate` 即时显示包信息、当前安装状态（全新安装 / 升级 / 同版本 / 降级）以及待安装的依赖清单。
+- **秒开预检与图标提取**：通过 `dpkg-deb`、`dpkg-query` 和 `apt-get --simulate` 即时显示包信息、当前安装状态（全新安装 / 升级 / 同版本 / 降级 / 残留配置）以及待安装依赖清单，并自动提取 `.deb` 内部自带的应用图标（支持 SVG / PNG / XPM / ICO 及符号链接）展示在头部卡片。
+- **卸载与彻底清理（Purge）**：支持普通卸载（`apt-get remove`）或开启 Purge 彻底清理配置文件（`apt-get purge`），对已卸载但残留配置文件（`rc`）的包提供一键清理配置入口。
 - **真实进度与透明日志**：通过 `APT::Status-Fd` 驱动下载与解包配置进度条，并可随时展开完整 `apt` 输出。
 - **原生 `debconf` 协议弹窗**：通过 Unix Socket（`DEBIAN_FRONTEND=passthrough`）接管 EULA 协议、单选、多选、开关、文本、密码等安装交互，无需切黑框终端。
 - **配置文件冲突与伪终端交互**：在 `pty.openpty()` 中运行后端，遇到 `/etc/` 配置文件冲突弹出直观对比/选择框；遇到非标准脚本提示时可直接通过日志区交互栏输入。
@@ -43,11 +44,17 @@ DebPilot/
 # 运行自动化测试
 make test
 
-# 构建 .deb 安装包（输出在上一级目录 ../debpilot_*.deb）
+# 开发调试：将双击 .deb 临时关联到当前仓库源码（修改代码即时生效，无需重复装包）
+make dev-link
+
+# 取消开发关联（若已安装系统版 debpilot 则切回正式包）
+make dev-unlink
+
+# 构建 .deb 安装包（输出在 dist/debpilot_*.deb）
 make deb
 
 # 安装构建好的 .deb
-sudo apt install ../debpilot_0.1.0-1_all.deb
+sudo apt install ./dist/debpilot_*.deb
 ```
 
 如需将 `.deb` 文件默认关联到 DebPilot：

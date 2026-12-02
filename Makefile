@@ -6,7 +6,12 @@ ICONDIR ?= $(DATADIR)/icons/hicolor/scalable/apps
 APPDIR ?= $(DATADIR)/applications
 POLKITDIR ?= $(DATADIR)/polkit-1/actions
 
-.PHONY: all clean install uninstall test deb apt-repo
+REPO_DIR := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
+USER_APPDIR ?= $(HOME)/.local/share/applications
+USER_ICON_THEME ?= $(HOME)/.local/share/icons/hicolor
+USER_ICONDIR ?= $(USER_ICON_THEME)/scalable/apps
+
+.PHONY: all clean install uninstall test deb apt-repo dev-link dev-unlink
 
 all:
 	python3 -m py_compile bin/debpilot libexec/debpilot-root-helper
@@ -47,3 +52,42 @@ deb:
 
 apt-repo: deb
 	bash scripts/build-apt-repo.sh dist apt-repo
+
+dev-link:
+	install -d "$(USER_APPDIR)" "$(USER_ICONDIR)"
+	rm -f "$(USER_APPDIR)/debpilot-dev.desktop"
+	ln -sf "$(REPO_DIR)/data/debpilot.svg" "$(USER_ICONDIR)/debpilot.svg"
+	sed -e 's|^Exec=.*|Exec=$(REPO_DIR)/bin/debpilot %f|' \
+	    -e 's|^Name=.*|Name=DebPilot (Dev)|' \
+	    -e 's|^Name\[zh\]=.*|Name[zh]=DebPilot 安装器 (开发版)|' \
+	    -e 's|^Name\[zh_CN\]=.*|Name[zh_CN]=DebPilot 安装器 (开发版)|' \
+	    data/dev.debpilot.DebPilot.desktop > "$(USER_APPDIR)/dev.debpilot.DebPilot.desktop"
+	@if command -v desktop-file-validate >/dev/null 2>&1; then \
+		desktop-file-validate "$(USER_APPDIR)/dev.debpilot.DebPilot.desktop"; \
+	fi
+	@if command -v gtk4-update-icon-cache >/dev/null 2>&1; then \
+		gtk4-update-icon-cache -f -t -q "$(USER_ICON_THEME)"; \
+	elif command -v gtk-update-icon-cache >/dev/null 2>&1; then \
+		gtk-update-icon-cache -f -t -q "$(USER_ICON_THEME)"; \
+	fi
+	@if command -v update-desktop-database >/dev/null 2>&1; then \
+		update-desktop-database "$(USER_APPDIR)"; \
+	fi
+	xdg-mime default dev.debpilot.DebPilot.desktop application/vnd.debian.binary-package application/x-deb
+
+dev-unlink:
+	rm -f "$(USER_APPDIR)/dev.debpilot.DebPilot.desktop" "$(USER_APPDIR)/debpilot-dev.desktop"
+	@if [ -L "$(USER_ICONDIR)/debpilot.svg" ]; then rm -f "$(USER_ICONDIR)/debpilot.svg"; fi
+	@if command -v gtk4-update-icon-cache >/dev/null 2>&1; then \
+		gtk4-update-icon-cache -f -t -q "$(USER_ICON_THEME)"; \
+	elif command -v gtk-update-icon-cache >/dev/null 2>&1; then \
+		gtk-update-icon-cache -f -t -q "$(USER_ICON_THEME)"; \
+	fi
+	@if command -v update-desktop-database >/dev/null 2>&1; then \
+		update-desktop-database "$(USER_APPDIR)"; \
+	fi
+	@if [ -f /usr/share/applications/dev.debpilot.DebPilot.desktop ]; then \
+		xdg-mime default dev.debpilot.DebPilot.desktop application/vnd.debian.binary-package application/x-deb; \
+	elif [ -f "$(HOME)/.config/mimeapps.list" ]; then \
+		sed -i '/=dev\.debpilot\.DebPilot\.desktop$$/d;/=debpilot-dev\.desktop$$/d' "$(HOME)/.config/mimeapps.list"; \
+	fi

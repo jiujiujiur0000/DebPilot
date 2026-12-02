@@ -2,10 +2,11 @@
 """Modern GTK4 + Libadwaita GUI installer for local .deb packages using native apt.
 
 Supports:
+- Automatic extraction and preview of application icons embedded inside .deb packages
 - Real-time APT::Status-Fd progress bar & PTY output stream
 - Native debconf passthrough dialogs (EULA, boolean, select, multiselect, string, password, note/error)
 - Native dpkg conffile conflict prompt & interactive PTY input bar
-- Downgrade & removal confirmation dialogs
+- Downgrade, removal, and purge (config cleanup) confirmation dialogs
 - One-click dpkg --configure -a repair, lock holder diagnostics, and apt update retry
 """
 
@@ -13,22 +14,26 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from email.parser import Parser
+import gzip
 import json
 import os
 from pathlib import Path
+import posixpath
 import re
 import subprocess
 import sys
+import tarfile
 import threading
 
 import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango
+gi.require_version("GdkPixbuf", "2.0")
+from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango
 
 
-APP_VERSION = "0.1.0"
+APP_VERSION = "0.2.0"
 APP_ID = "dev.debpilot.DebPilot"
 _SELF_DIR = Path(__file__).resolve().parent
 
@@ -46,6 +51,21 @@ ROOT_HELPER = _resolve_helper_path("/usr/libexec/debpilot/debpilot-root-helper",
 CLI_INSTALLER = _resolve_helper_path("/usr/bin/debpilot-cli", "bin/debpilot-cli")
 CONFFILE_PROMPT_RE = re.compile(r"\(Y/I/N/O/D/Z\)|\[default=[YN]\]", re.IGNORECASE)
 TTY_PROMPT_RE = re.compile(r"(?:\[[yYnN]/[yYnN]\]|\[[yYnN]\]|\?\s*$|[：:]\s*$|password)", re.IGNORECASE)
+SUPPORTED_ICON_EXTS = (".svg", ".svgz", ".png", ".ico", ".xpm", ".webp", ".jpg", ".jpeg")
+MAX_ICON_BYTES = 2 * 1024 * 1024
+MAX_DESKTOP_BYTES = 128 * 1024
+MAX_FALLBACK_ICONS = 128
+ICON_SIZE_RE = re.compile(r"/(?:(\d+)x\1|(\d+))/")
+EXT_QUALITY = {
+    ".svg": 5,
+    ".svgz": 5,
+    ".png": 4,
+    ".webp": 4,
+    ".jpg": 3,
+    ".jpeg": 3,
+    ".ico": 2,
+    ".xpm": 1,
+}
 
 
 def esc(text: str) -> str:
@@ -71,6 +91,14 @@ def format_kib(kib_str: str) -> str:
 
 
 @dataclass
+class ExtractedIcon:
+    data: bytes | None = None
+    ext: str = ""
+    theme_name: str = ""
+    source_path: str = ""
+
+
+@dataclass
 class DebInfo:
     path: str
     package: str
@@ -85,12 +113,403 @@ class DebInfo:
     depends: str
     installed_version: str | None = None
     installed_status: str = ""
-    relation: str = "new"  # new | upgrade | same | downgrade | partial
+    relation: str = "new"  # new | upgrade | same | downgrade | partial | rc
+    extracted_icon: ExtractedIcon | None = None
     sim_ok: bool = True
     sim_install: list[str] = field(default_factory=list)
     sim_upgrade: list[str] = field(default_factory=list)
     sim_remove: list[str] = field(default_factory=list)
     sim_error: str = ""
+
+
+def _norm_archive_path(path: str) -> str:
+    norm = posixpath.normpath(path)
+    while norm.startswith("./"):
+        norm = norm[2:]
+    norm = norm.lstrip("/")
+    return "" if norm == "." else norm
+
+
+def _norm_icon_token(text: str) -> str:
+    return re.sub(r"[-_.]+", "", text.lower())
+
+
+def _parse_desktop_entry(content: str) -> dict[str, str]:
+    in_entry = False
+    entry: dict[str, str] = {}
+    for raw_line in content.splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("[") and line.endswith("]"):
+            if line == "[Desktop Entry]":
+                in_entry = True
+                continue
+            if in_entry:
+                break
+            continue
+        if not in_entry or "=" not in line:
+            continue
+        key, val = line.split("=", 1)
+        key = key.strip()
+        if "[" in key:
+            continue
+        val = val.strip()
+        if key == "Icon" and len(val) >= 2 and val[0] == val[-1] and val[0] in ('"', "'"):
+            val = val[1:-1].strip()
+        entry[key] = val
+    return entry
+
+
+def _resolve_archive_link(path: str, links: dict[str, str]) -> str:
+    cur = path
+    seen: set[str] = set()
+    for _ in range(8):
+        if cur in seen or cur not in links:
+            break
+        seen.add(cur)
+        cur = links[cur]
+    return cur
+
+
+def _extract_single_member(deb_path: str, target_rel: str) -> bytes | None:
+    if not target_rel or target_rel.startswith(".."):
+        return None
+    proc = subprocess.Popen(
+        ["dpkg-deb", "--fsys-tarfile", deb_path],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+    )
+    assert proc.stdout is not None
+    found: bytes | None = None
+    try:
+        with tarfile.open(fileobj=proc.stdout, mode="r|") as tf:
+            for member in tf:
+                if not member.isfile():
+                    continue
+                if _norm_archive_path(member.name) == target_rel:
+                    if member.size <= MAX_ICON_BYTES:
+                        fh = tf.extractfile(member)
+                        if fh is not None:
+                            found = fh.read()
+                    break
+    except (tarfile.TarError, OSError):
+        pass
+    finally:
+        try:
+            proc.stdout.close()
+        except OSError:
+            pass
+        if proc.poll() is None:
+            proc.terminate()
+        try:
+            proc.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
+    return found
+
+
+def _icon_quality_score(path: str, exact_case: bool) -> tuple[int, int, int, int, int, int]:
+    lower = path.lower()
+    base = posixpath.basename(lower)
+    stem, ext = posixpath.splitext(base)
+    parts = lower.split("/")
+    non_symbolic = 0 if ("symbolic" in parts or stem.endswith("-symbolic")) else 1
+
+    if lower.startswith("usr/share/icons/hicolor/"):
+        theme_score = 3
+    elif lower.startswith("usr/share/icons/"):
+        theme_score = 2
+    elif lower.startswith(("usr/share/pixmaps/", "usr/share/app-info/icons/")):
+        theme_score = 1
+    else:
+        theme_score = 0
+
+    apps_score = 1 if ("/apps/" in f"/{lower}" or lower.startswith("usr/share/pixmaps/")) else 0
+
+    if ext in (".svg", ".svgz") and non_symbolic:
+        size_score = 600 if "/scalable/" in f"/{lower}" else 550
+    else:
+        match = ICON_SIZE_RE.search(f"/{lower}")
+        if match:
+            size_score = int(match.group(1) or match.group(2))
+        elif lower.startswith("usr/share/pixmaps/"):
+            size_score = 200
+        else:
+            size_score = 64
+
+    return (
+        1 if exact_case else 0,
+        non_symbolic,
+        theme_score,
+        apps_score,
+        size_score,
+        EXT_QUALITY.get(ext, 0),
+    )
+
+
+def _match_icon_candidates(
+    candidate_paths: list[str],
+    icon_name: str,
+    fuzzy: bool = False,
+) -> list[tuple[tuple[int, int, int, int, int, int], str]]:
+    want = icon_name.strip()
+    if not want:
+        return []
+    want_lower = want.lower()
+    want_has_ext = want_lower.endswith(SUPPORTED_ICON_EXTS)
+    want_norm = _norm_icon_token(want)
+    matches: list[tuple[tuple[int, int, int, int, int, int], str]] = []
+
+    for path in candidate_paths:
+        base = posixpath.basename(path)
+        stem, _ = posixpath.splitext(base)
+        base_lower = base.lower()
+        stem_lower = stem.lower()
+        if want_has_ext:
+            if base == want:
+                exact_case = True
+            elif base_lower == want_lower:
+                exact_case = False
+            else:
+                continue
+        else:
+            if stem == want:
+                exact_case = True
+            elif stem_lower == want_lower:
+                exact_case = False
+            elif fuzzy and want_norm and _norm_icon_token(stem) == want_norm:
+                exact_case = False
+            else:
+                continue
+        matches.append((_icon_quality_score(path, exact_case), path))
+
+    matches.sort(key=lambda item: item[0], reverse=True)
+    return matches
+
+
+def extract_deb_icon(deb_path: str, package_name: str) -> ExtractedIcon | None:
+    """Extract the application icon embedded inside a .deb archive."""
+    proc = subprocess.Popen(
+        ["dpkg-deb", "--fsys-tarfile", deb_path],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+    )
+    assert proc.stdout is not None
+
+    desktops: dict[str, dict[str, str]] = {}
+    links: dict[str, str] = {}
+    icons: dict[str, bytes] = {}
+    all_icon_paths: list[str] = []
+    wanted_abs_paths: set[str] = set()
+    wanted_tokens: set[str] = {_norm_icon_token(package_name)}
+
+    try:
+        with tarfile.open(fileobj=proc.stdout, mode="r|") as tf:
+            for member in tf:
+                norm = _norm_archive_path(member.name)
+                if not norm or norm.startswith(".."):
+                    continue
+                if member.issym():
+                    raw_target = member.linkname
+                    if raw_target.startswith("/"):
+                        links[norm] = _norm_archive_path(raw_target)
+                    else:
+                        links[norm] = _norm_archive_path(posixpath.join(posixpath.dirname(norm), raw_target))
+                    continue
+                if member.islnk():
+                    links[norm] = _norm_archive_path(member.linkname)
+                    continue
+                if not member.isfile():
+                    continue
+
+                lower = norm.lower()
+                if (
+                    norm.startswith(("usr/share/applications/", "usr/local/share/applications/"))
+                    and lower.endswith(".desktop")
+                    and member.size <= MAX_DESKTOP_BYTES
+                ):
+                    fh = tf.extractfile(member)
+                    if fh is not None:
+                        entry = _parse_desktop_entry(fh.read().decode("utf-8", errors="replace"))
+                        desktops[norm] = entry
+                        icon_val = entry.get("Icon", "")
+                        if icon_val.startswith("/"):
+                            wanted_abs_paths.add(_norm_archive_path(icon_val))
+                        elif icon_val:
+                            stem = posixpath.splitext(icon_val)[0]
+                            wanted_tokens.add(_norm_icon_token(stem))
+                    continue
+
+                if member.size > MAX_ICON_BYTES or not lower.endswith(SUPPORTED_ICON_EXTS):
+                    continue
+
+                in_std_dir = lower.startswith(("usr/share/icons/", "usr/share/pixmaps/", "usr/share/app-info/icons/"))
+                if in_std_dir:
+                    all_icon_paths.append(norm)
+
+                stem_norm = _norm_icon_token(posixpath.splitext(posixpath.basename(norm))[0])
+                is_priority = norm in wanted_abs_paths or stem_norm in wanted_tokens or "/apps/" in f"/{lower}"
+                if norm in wanted_abs_paths or (in_std_dir and (len(icons) < MAX_FALLBACK_ICONS or is_priority)):
+                    fh = tf.extractfile(member)
+                    if fh is not None:
+                        icons[norm] = fh.read()
+    except (tarfile.TarError, OSError):
+        return None
+    finally:
+        try:
+            proc.stdout.close()
+        except OSError:
+            pass
+        proc.wait()
+
+    valid_link_paths = [
+        p
+        for p in links
+        if p.lower().startswith(("usr/share/icons/", "usr/share/pixmaps/", "usr/share/app-info/icons/"))
+        and _resolve_archive_link(p, links).lower().endswith(SUPPORTED_ICON_EXTS)
+    ]
+    searchable_paths = all_icon_paths + valid_link_paths
+
+    def load_target(target_path: str) -> ExtractedIcon | None:
+        resolved = _resolve_archive_link(target_path, links)
+        ext = posixpath.splitext(resolved)[1].lower()
+        if ext not in SUPPORTED_ICON_EXTS:
+            return None
+        data = icons.get(resolved)
+        if data is None:
+            data = _extract_single_member(deb_path, resolved)
+        if data:
+            return ExtractedIcon(data=data, ext=ext, source_path=resolved)
+        return None
+
+    pkg_norm = _norm_icon_token(package_name)
+    scored_desktops: list[tuple[tuple[int, int, int], str, dict[str, str]]] = []
+    for dpath, entry in desktops.items():
+        if not entry.get("Icon"):
+            continue
+        is_app = 1 if entry.get("Type", "Application") == "Application" else 0
+        is_visible = 0 if (entry.get("NoDisplay", "").lower() == "true" or entry.get("Hidden", "").lower() == "true") else 1
+        dstem = _norm_icon_token(posixpath.splitext(posixpath.basename(dpath))[0])
+        dname = _norm_icon_token(entry.get("Name", ""))
+        dexec = _norm_icon_token(posixpath.basename((entry.get("Exec", "").split() or [""])[0]))
+        matches_pkg = 1 if (pkg_norm and (pkg_norm in dstem or dstem in pkg_norm or pkg_norm == dname or pkg_norm == dexec)) else 0
+        scored_desktops.append(((is_app, is_visible, matches_pkg), dpath, entry))
+    scored_desktops.sort(key=lambda item: item[0], reverse=True)
+
+    fallback_theme_icon: ExtractedIcon | None = None
+    for _, dpath, entry in scored_desktops:
+        icon_val = entry["Icon"].strip()
+        if icon_val.startswith("/"):
+            res = load_target(_norm_archive_path(icon_val))
+            if res is not None:
+                return res
+            continue
+
+        matches = _match_icon_candidates(searchable_paths, icon_val, fuzzy=False)
+        for _, cand_path in matches:
+            res = load_target(cand_path)
+            if res is not None:
+                return res
+
+        if fallback_theme_icon is None:
+            fallback_theme_icon = ExtractedIcon(theme_name=icon_val, source_path=dpath)
+
+    # Fallback 1: match package name directly in standard icon directories
+    for _, cand_path in _match_icon_candidates(searchable_paths, package_name, fuzzy=True):
+        res = load_target(cand_path)
+        if res is not None:
+            return res
+
+    # Fallback 2: if package ships exactly one unambiguous app icon stem under /apps/ or pixmaps/
+    app_paths = [
+        p
+        for p in searchable_paths
+        if ("/apps/" in f"/{p.lower()}" or p.lower().startswith("usr/share/pixmaps/"))
+        and "symbolic" not in posixpath.splitext(posixpath.basename(p.lower()))[0]
+    ]
+    unique_stems = {posixpath.splitext(posixpath.basename(p))[0].lower() for p in app_paths}
+    if len(unique_stems) == 1:
+        ranked = sorted(app_paths, key=lambda p: _icon_quality_score(p, True), reverse=True)
+        for cand_path in ranked:
+            res = load_target(cand_path)
+            if res is not None:
+                return res
+
+    return fallback_theme_icon
+
+
+def _pixbuf_to_texture(pixbuf: GdkPixbuf.Pixbuf | None) -> Gdk.Texture | None:
+    if pixbuf is None:
+        return None
+    fmt = Gdk.MemoryFormat.R8G8B8A8 if pixbuf.get_has_alpha() else Gdk.MemoryFormat.R8G8B8
+    return Gdk.MemoryTexture.new(
+        pixbuf.get_width(),
+        pixbuf.get_height(),
+        fmt,
+        pixbuf.read_pixel_bytes(),
+        pixbuf.get_rowstride(),
+    )
+
+
+def _bytes_to_texture(data: bytes, ext: str) -> Gdk.Texture | None:
+    if not data:
+        return None
+    clean_ext = ext.lower()
+    if clean_ext == ".svgz":
+        try:
+            data = gzip.decompress(data)
+            clean_ext = ".svg"
+        except OSError:
+            return None
+
+    gbytes = GLib.Bytes.new(data)
+    if clean_ext == ".svg":
+        try:
+            stream = Gio.MemoryInputStream.new_from_bytes(gbytes)
+            pixbuf = GdkPixbuf.Pixbuf.new_from_stream_at_scale(stream, 128, 128, True, None)
+            tex = _pixbuf_to_texture(pixbuf)
+            if tex is not None:
+                return tex
+        except GLib.Error:
+            pass
+
+    try:
+        return Gdk.Texture.new_from_bytes(gbytes)
+    except GLib.Error:
+        pass
+
+    try:
+        stream = Gio.MemoryInputStream.new_from_bytes(gbytes)
+        pixbuf = GdkPixbuf.Pixbuf.new_from_stream(stream, None)
+        return _pixbuf_to_texture(pixbuf)
+    except GLib.Error:
+        return None
+
+
+def _parse_deb_description(raw_desc: str) -> tuple[str, str]:
+    lines = [ln.strip() for ln in (raw_desc or "").splitlines() if ln.strip()]
+    if not lines:
+        return "无简介", ""
+    summary = lines[0] if lines[0] != "." else "无简介"
+    paragraphs: list[str] = []
+    cur: list[str] = []
+    for ln in lines[1:]:
+        if ln == ".":
+            if cur:
+                paragraphs.append(" ".join(cur))
+                cur.clear()
+        elif ln.startswith(("- ", "* ")):
+            if cur:
+                paragraphs.append(" ".join(cur))
+                cur.clear()
+            paragraphs.append(ln)
+        else:
+            cur.append(ln)
+    if cur:
+        paragraphs.append(" ".join(cur))
+    return summary, "\n\n".join(paragraphs).strip()
 
 
 def inspect_deb(deb_path: str) -> DebInfo:
@@ -114,14 +533,7 @@ def inspect_deb(deb_path: str) -> DebInfo:
     homepage = (meta.get("Homepage") or "").strip()
     inst_size = format_kib(meta.get("Installed-Size") or "")
     depends = (meta.get("Depends") or "").strip()
-    raw_desc = (meta.get("Description") or "").strip()
-    desc_lines = [
-        "" if line.strip() == "." else line.strip()
-        for line in raw_desc.splitlines()
-        if line.strip()
-    ]
-    summary = next((ln for ln in desc_lines if ln), "无简介")
-    description = "\n".join(desc_lines).strip() or "无详细说明"
+    summary, description = _parse_deb_description(meta.get("Description") or "")
     file_size = format_bytes(os.path.getsize(real))
 
     info = DebInfo(
@@ -144,16 +556,26 @@ def inspect_deb(deb_path: str) -> DebInfo:
         text=True,
     )
     if q.returncode == 0 and "\t" in q.stdout:
-        st, inst_ver = q.stdout.strip().split("\t", 1)
-        info.installed_status = st.strip()
-        info.installed_version = inst_ver.strip()
-        if st.startswith("ii"):
-            if inst_ver.strip() == version:
+        st, inst_ver = q.stdout.rstrip("\r\n").split("\t", 1)
+        st = st.strip()
+        inst_ver = inst_ver.strip()
+        info.installed_status = st
+        if st.startswith("un") or (not inst_ver and not st.startswith("rc")):
+            info.installed_status = ""
+            info.installed_version = None
+            info.relation = "new"
+        elif st.startswith("rc"):
+            info.installed_version = inst_ver or None
+            info.relation = "rc"
+        elif st.startswith("ii"):
+            info.installed_version = inst_ver
+            if inst_ver == version:
                 info.relation = "same"
             else:
-                gt = subprocess.run(["dpkg", "--compare-versions", version, "gt", inst_ver.strip()]).returncode == 0
+                gt = subprocess.run(["dpkg", "--compare-versions", version, "gt", inst_ver]).returncode == 0
                 info.relation = "upgrade" if gt else "downgrade"
         else:
+            info.installed_version = inst_ver or None
             info.relation = "partial"
     return info
 
@@ -183,11 +605,13 @@ def simulate_apt(info: DebInfo) -> DebInfo:
     for line in res.stdout.splitlines():
         if line.startswith("Inst "):
             parts = line.split()
-            if len(parts) >= 2:
+            if len(parts) >= 3:
                 pkg_name = parts[1]
-                if "[" in line and "(" in line:
+                if pkg_name == info.package or (info.arch and pkg_name == f"{info.package}:{info.arch}"):
+                    continue
+                if parts[2].startswith("["):
                     info.sim_upgrade.append(pkg_name)
-                elif pkg_name != info.package:
+                else:
                     info.sim_install.append(pkg_name)
         elif line.startswith("Remv "):
             parts = line.split()
@@ -384,6 +808,7 @@ class DebInstallerWindow(Adw.ApplicationWindow):
         self.saw_dl_phase = False
         self.banner_action_kind = ""
         self.conffile_prompt_open = False
+        self._load_seq = 0
 
         self.connect("close-request", self._on_close_request)
         self._build_ui()
@@ -450,8 +875,10 @@ class DebInstallerWindow(Adw.ApplicationWindow):
 
         # Header card
         hero_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
-        hero_icon = self._make_app_icon(56)
-        hero_box.append(hero_icon)
+        self.hero_icon = Gtk.Image()
+        self.hero_icon.set_pixel_size(56)
+        self._set_hero_icon(None)
+        hero_box.append(self.hero_icon)
 
         title_col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, hexpand=True)
         top_line = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
@@ -503,7 +930,7 @@ class DebInstallerWindow(Adw.ApplicationWindow):
         self.row_arch = self._make_info_row("架构")
         self.row_size = self._make_info_row("大小")
         self.row_maintainer = self._make_info_row("维护者")
-        self.row_file = self._make_info_row("文件路径")
+        self.row_file = self._make_info_row("安装包路径")
         for row in (self.row_version, self.row_arch, self.row_size, self.row_maintainer, self.row_file):
             self.info_group.add(row)
         content.append(self.info_group)
@@ -600,18 +1027,6 @@ class DebInstallerWindow(Adw.ApplicationWindow):
             return False
         return Gtk.IconTheme.get_for_display(display).has_icon(name)
 
-    def _make_app_icon(self, size: int) -> Gtk.Image:
-        if self._has_theme_icon("debpilot"):
-            img = Gtk.Image.new_from_icon_name("debpilot")
-        else:
-            local_svg = _SELF_DIR.parent / "data" / "debpilot.svg"
-            if local_svg.is_file():
-                img = Gtk.Image.new_from_file(str(local_svg))
-            else:
-                img = Gtk.Image.new_from_icon_name("system-software-install")
-        img.set_pixel_size(size)
-        return img
-
     @staticmethod
     def _make_info_row(title: str) -> Adw.ActionRow:
         row = Adw.ActionRow(title=title)
@@ -655,6 +1070,39 @@ class DebInstallerWindow(Adw.ApplicationWindow):
         if path:
             self.load_deb(path)
 
+    def _set_hero_icon(self, icon: ExtractedIcon | None) -> None:
+        if icon and icon.data:
+            texture = _bytes_to_texture(icon.data, icon.ext)
+            if texture is not None:
+                self.hero_icon.set_from_paintable(texture)
+                self.hero_icon.set_pixel_size(56)
+                self.hero_icon.add_css_class("icon-dropshadow")
+                self.hero_icon.set_tooltip_text(
+                    f"已从安装包提取图标: /{icon.source_path}" if icon.source_path else "已从安装包提取应用图标"
+                )
+                return
+
+        if icon and icon.theme_name and self._has_theme_icon(icon.theme_name):
+            self.hero_icon.set_from_icon_name(icon.theme_name)
+            self.hero_icon.set_pixel_size(56)
+            self.hero_icon.add_css_class("icon-dropshadow")
+            self.hero_icon.set_tooltip_text(f"应用主题图标: {icon.theme_name}")
+            return
+
+        if self._has_theme_icon("application-vnd.debian.binary-package"):
+            self.hero_icon.set_from_icon_name("application-vnd.debian.binary-package")
+        elif self._has_theme_icon("package-x-generic"):
+            self.hero_icon.set_from_icon_name("package-x-generic")
+        else:
+            local_svg = _SELF_DIR.parent / "data" / "debpilot.svg"
+            if local_svg.is_file():
+                self.hero_icon.set_from_file(str(local_svg))
+            else:
+                self.hero_icon.set_from_icon_name("system-software-install")
+        self.hero_icon.set_pixel_size(56)
+        self.hero_icon.remove_css_class("icon-dropshadow")
+        self.hero_icon.set_tooltip_text("未检测到独立应用图标，显示默认软件包图标")
+
     def load_deb(self, path: str) -> None:
         self.banner.set_revealed(False)
         self.banner_action_kind = ""
@@ -672,8 +1120,11 @@ class DebInstallerWindow(Adw.ApplicationWindow):
             self.stack.set_visible_child_name("error")
             return
 
+        self._load_seq += 1
+        seq = self._load_seq
         self.deb_info = info
         self.term_btn.set_visible(True)
+        self._set_hero_icon(None)
         self._render_info(info)
         self.stack.set_visible_child_name("main")
 
@@ -682,11 +1133,23 @@ class DebInstallerWindow(Adw.ApplicationWindow):
         self.dep_expander.set_expanded(False)
         self.dep_list_label.set_text("分析中…")
 
-        def worker() -> None:
+        def sim_worker() -> None:
             updated = simulate_apt(info)
-            GLib.idle_add(self._on_simulate_done, updated)
+            GLib.idle_add(self._on_simulate_done, seq, updated)
 
-        threading.Thread(target=worker, daemon=True).start()
+        def icon_worker() -> None:
+            icon = extract_deb_icon(info.path, info.package)
+            GLib.idle_add(self._on_icon_extracted, seq, info.path, icon)
+
+        threading.Thread(target=sim_worker, daemon=True).start()
+        threading.Thread(target=icon_worker, daemon=True).start()
+
+    def _on_icon_extracted(self, seq: int, deb_path: str, icon: ExtractedIcon | None) -> bool:
+        if seq != self._load_seq or self.deb_info is None or self.deb_info.path != deb_path:
+            return False
+        self.deb_info.extracted_icon = icon
+        self._set_hero_icon(icon)
+        return False
 
     def _render_info(self, info: DebInfo) -> None:
         self.pkg_title.set_text(info.package)
@@ -698,6 +1161,7 @@ class DebInstallerWindow(Adw.ApplicationWindow):
             "same": ("已安装相同版本", "dim-label"),
             "downgrade": (f"将降级 ({info.installed_version} → {info.version})", "warning"),
             "partial": (f"状态异常 ({info.installed_status})", "warning"),
+            "rc": ("已卸载（残留配置）", "warning"),
         }
         badge_text, css_cls = badge_map.get(info.relation, ("未知", "dim-label"))
         for cls in ("accent", "success", "warning", "dim-label"):
@@ -711,22 +1175,38 @@ class DebInstallerWindow(Adw.ApplicationWindow):
             "same": "重新安装",
             "downgrade": "降级安装",
             "partial": "修复并安装",
+            "rc": "安装软件包",
         }
         self.primary_btn.set_label(btn_labels.get(info.relation, "安装"))
         self.primary_btn.set_sensitive(True)
-        self.remove_btn.set_visible(info.installed_version is not None)
-        self.remove_btn.set_sensitive(info.installed_version is not None)
 
-        ver_text = info.version if not info.installed_version else f"{info.version}（当前已装: {info.installed_version}）"
+        can_remove = info.relation in ("upgrade", "same", "downgrade", "partial", "rc")
+        self.remove_btn.set_label("清理配置" if info.relation == "rc" else "卸载")
+        self.remove_btn.set_visible(can_remove)
+        self.remove_btn.set_sensitive(can_remove)
+
+        if info.relation == "rc":
+            ver_text = (
+                f"{info.version}（残留配置，原已装版本: {info.installed_version}）"
+                if info.installed_version
+                else f"{info.version}（存在残留配置文件）"
+            )
+        elif info.installed_version:
+            ver_text = f"{info.version}（当前已装: {info.installed_version}）"
+        else:
+            ver_text = info.version
         self.row_version.set_subtitle(esc(ver_text))
         self.row_arch.set_subtitle(esc(info.arch))
         self.row_size.set_subtitle(esc(f"安装包 {info.file_size}  /  安装后占用 {info.installed_size}"))
         self.row_maintainer.set_subtitle(esc(info.maintainer))
         self.row_file.set_subtitle(esc(info.path))
-        self.desc_label.set_text(info.description)
+        has_ext_desc = bool(info.description.strip())
+        self.desc_group.set_visible(has_ext_desc)
+        if has_ext_desc:
+            self.desc_label.set_text(info.description)
 
-    def _on_simulate_done(self, info: DebInfo) -> bool:
-        if self.deb_info is None or self.deb_info.path != info.path:
+    def _on_simulate_done(self, seq: int, info: DebInfo) -> bool:
+        if seq != self._load_seq or self.deb_info is None or self.deb_info.path != info.path:
             return False
 
         if not info.sim_ok:
@@ -826,24 +1306,55 @@ class DebInstallerWindow(Adw.ApplicationWindow):
             base = self._desired_install_action()
             self._confirm_and_run_install(f"update-{base}")
 
+    def _build_remove_dialog(self, info: DebInfo) -> tuple[Adw.AlertDialog, Adw.SwitchRow | None]:
+        if info.relation == "rc":
+            dialog = Adw.AlertDialog(
+                heading=f"确定要清理 {info.package} 的残留配置吗？",
+                body="检测到该软件包已卸载但仍保留配置文件，将调用 apt-get purge 彻底清理残留配置。",
+            )
+            dialog.add_response("cancel", "取消")
+            dialog.add_response("purge", "清理配置 (Purge)")
+            dialog.set_response_appearance("purge", Adw.ResponseAppearance.DESTRUCTIVE)
+            dialog.set_default_response("cancel")
+            dialog.set_close_response("cancel")
+            dialog.connect("response", lambda _d, r: self._on_remove_confirmed(r, True))
+            return dialog, None
+
+        dialog = Adw.AlertDialog(
+            heading=f"确定要卸载 {info.package} 吗？",
+            body="默认调用 apt-get remove 卸载此软件包并保留配置文件；如需彻底清理配置文件，请开启下方 Purge 选项。",
+        )
+        purge_list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
+        purge_list.add_css_class("boxed-list")
+        purge_row = Adw.SwitchRow(
+            title="彻底卸载并清理配置文件 (Purge)",
+            subtitle="调用 apt-get purge 删除 /etc/ 等配置文件与状态数据",
+        )
+        purge_list.append(purge_row)
+        dialog.set_extra_child(purge_list)
+
+        dialog.add_response("cancel", "取消")
+        dialog.add_response("confirm", "仅卸载")
+        dialog.set_response_appearance("confirm", Adw.ResponseAppearance.DESTRUCTIVE)
+        dialog.set_default_response("cancel")
+        dialog.set_close_response("cancel")
+
+        def on_purge_toggled(row: Adw.SwitchRow, _pspec) -> None:
+            dialog.set_response_label("confirm", "彻底卸载 (Purge)" if row.get_active() else "仅卸载")
+
+        purge_row.connect("notify::active", on_purge_toggled)
+        dialog.connect("response", lambda _d, r, row=purge_row: self._on_remove_confirmed(r, row.get_active()))
+        return dialog, purge_row
+
     def _on_remove_clicked(self, _btn: Gtk.Button) -> None:
         if not self.deb_info or self.busy:
             return
-        dialog = Adw.AlertDialog(
-            heading=f"确定要卸载 {self.deb_info.package} 吗？",
-            body="将调用 apt-get remove 卸载此软件包（保留配置文件）。",
-        )
-        dialog.add_response("cancel", "取消")
-        dialog.add_response("remove", "卸载")
-        dialog.set_response_appearance("remove", Adw.ResponseAppearance.DESTRUCTIVE)
-        dialog.set_default_response("cancel")
-        dialog.set_close_response("cancel")
-        dialog.connect("response", self._on_remove_confirmed)
+        dialog, _ = self._build_remove_dialog(self.deb_info)
         dialog.present(self)
 
-    def _on_remove_confirmed(self, _dialog: Adw.AlertDialog, response: str) -> None:
-        if response == "remove" and self.deb_info and not self.busy:
-            self._start_privileged_action("remove", self.deb_info.package)
+    def _on_remove_confirmed(self, response: str, purge: bool) -> None:
+        if response in ("confirm", "purge") and self.deb_info and not self.busy:
+            self._start_privileged_action("purge" if purge else "remove", self.deb_info.package)
 
     def _on_open_in_terminal(self, _btn: Gtk.Button) -> None:
         if not self.deb_info:
@@ -858,9 +1369,12 @@ class DebInstallerWindow(Adw.ApplicationWindow):
     def _set_busy(self, busy: bool) -> None:
         self.busy = busy
         self.primary_btn.set_sensitive(not busy)
-        self.remove_btn.set_sensitive(
-            (not busy) and (self.deb_info is not None and self.deb_info.installed_version is not None)
+        can_remove = (
+            (not busy)
+            and self.deb_info is not None
+            and self.deb_info.relation in ("upgrade", "same", "downgrade", "partial", "rc")
         )
+        self.remove_btn.set_sensitive(can_remove)
         self.pty_bar.set_visible(busy)
         if busy:
             self.banner.set_revealed(False)
@@ -1046,7 +1560,7 @@ class DebInstallerWindow(Adw.ApplicationWindow):
             else:
                 self._show_banner("APT/dpkg 锁正被其他进程占用，请稍候重试", "重试", "retry-last")
         elif kind == "stale_index":
-            if not self.last_action.startswith("update-") and self.last_action not in ("remove", "repair-dpkg"):
+            if not self.last_action.startswith("update-") and self.last_action not in ("remove", "purge", "repair-dpkg"):
                 self._show_banner("软件源索引可能已过期，可更新源后重试安装", "更新源并重试", "update-retry")
 
     def _on_action_finished(self, rc: int) -> bool:
@@ -1064,17 +1578,24 @@ class DebInstallerWindow(Adw.ApplicationWindow):
             self.progress_label.set_text(f"❌ 操作失败 (退出码: {rc})")
             self.log_expander.set_subtitle("出错，请查看详情")
             self.log_expander.set_expanded(True)
-            if not self.banner.get_revealed() and not self.last_action.startswith("update-") and self.last_action not in ("remove", "repair-dpkg"):
+            if (
+                not self.banner.get_revealed()
+                and not self.last_action.startswith("update-")
+                and self.last_action not in ("remove", "purge", "repair-dpkg")
+            ):
                 self._show_banner("安装未成功，可尝试更新软件源或右上角“终端模式”", "更新源并重试", "update-retry")
             self.toast_overlay.add_toast(Adw.Toast(title=f"操作失败 (退出码: {rc})"))
 
         if self.deb_info and rc not in (126, 127):
+            seq = self._load_seq
+            prev_icon = self.deb_info.extracted_icon
             try:
                 refreshed = inspect_deb(self.deb_info.path)
+                refreshed.extracted_icon = prev_icon
                 self.deb_info = refreshed
                 self._render_info(refreshed)
                 threading.Thread(
-                    target=lambda: GLib.idle_add(self._on_simulate_done, simulate_apt(refreshed)),
+                    target=lambda s=seq, r=refreshed: GLib.idle_add(self._on_simulate_done, s, r),
                     daemon=True,
                 ).start()
             except ValueError:

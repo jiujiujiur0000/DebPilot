@@ -23,7 +23,8 @@ Description: Modern GTK4/Libadwaita GUI installer for local .deb packages
  packages built with GTK 4 and Libadwaita, powered directly by native apt/dpkg.
  .
  Features include instant metadata and dependency simulation preview,
- real-time APT::Status-Fd progress tracking, native debconf passthrough
- dialogs (EULA, select, multiselect, boolean, string, password), dpkg
- conffile conflict prompts, an interactive PTY input bar, downgrade/removal
+ automatic extraction of embedded application icons, real-time
+ APT::Status-Fd progress tracking, native debconf passthrough dialogs
+ (EULA, select, multiselect, boolean, string, password), dpkg conffile
+ conflict prompts, an interactive PTY input bar, downgrade/removal/purge
  confirmation, and one-click dpkg repair and lock diagnostics.

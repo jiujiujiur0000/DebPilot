@@ -1,3 +1,11 @@
+debpilot (0.4.5-1) unstable; urgency=medium
+
+  * Add in-app Language selector (Follow system + all 10 supported locales)
+    inside the header menu popover with live UI reload and persistent
+    preference passed to debpilot-root-helper via --lang.
+
+ -- ren_pingjing <1458858779@qq.com>  Wed, 02 Dec 2026 18:02:00 +0800
+
 debpilot (0.4.4-1) unstable; urgency=medium
 
   * Simplify empty/welcome page copy to clean "DebPilot" heading and concise

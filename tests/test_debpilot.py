@@ -360,6 +360,17 @@ print "PERL_OK:$cap:$go_ret:$gval\n";
             self.assertEqual(rc_ok, 0)
             self.assertEqual(mock_run.call_args[0][0], ["apt-get", "purge", "-y", "demo-pkg"])
 
+            try:
+                captured_emit.clear()
+                with mock.patch.object(helper, "run_cmd", return_value=(0, "")):
+                    with mock.patch.object(sys, "argv", ["debpilot-root-helper", "--lang=ja", "purge", "demo-pkg"]):
+                        rc_ja = helper.main()
+                self.assertEqual(rc_ja, 0)
+                phases = [m["text"] for m in captured_emit if m.get("type") == "phase"]
+                self.assertTrue(any("完全削除" in p for p in phases), phases)
+            finally:
+                helper.set_language()
+
     def test_postinst_and_postrm_mimeapps_lifecycle(self) -> None:
         postinst_src = (REPO_ROOT / "debian" / "debpilot.postinst").read_text(encoding="utf-8")
         postrm_src = (REPO_ROOT / "debian" / "debpilot.postrm").read_text(encoding="utf-8")
@@ -538,9 +549,15 @@ class TestDebPilotGUI(unittest.TestCase):
         from gi.repository import Adw, Gio, GLib
 
         gui.set_language("C")
-        app = gui.DebInstallerApp()
-        app.set_flags(app.get_flags() | Gio.ApplicationFlags.NON_UNIQUE)
         errors: list[BaseException] = []
+        outer_cfg_tmp = tempfile.TemporaryDirectory()
+        outer_cfg = Path(outer_cfg_tmp.name) / "debpilot"
+        with (
+            mock.patch.object(gui, "_settings_path", return_value=outer_cfg / "settings.json"),
+            mock.patch.object(gui, "_default_prompt_skip_path", return_value=outer_cfg / "skip-default-prompt"),
+        ):
+            app = gui.DebInstallerApp()
+            app.set_flags(app.get_flags() | Gio.ApplicationFlags.NON_UNIQUE)
 
         def checks() -> bool:
             try:
@@ -798,6 +815,30 @@ class TestDebPilotGUI(unittest.TestCase):
                             win._on_primary_clicked(None)
                         self.assertEqual(actions_ran, ["update-install", "install"])
 
+                        # Live UI language selector rebuilds UI while preserving loaded package, logs, and passes --lang
+                        win.deb_info = installed_info
+                        win._render_info(installed_info)
+                        win.stack.set_visible_child_name("main")
+                        win.language_dropdown.set_selected(gui.SUPPORTED_LANG_CODES.index("ja"))
+                        self.assertEqual(win.app_language, "ja")
+                        self.assertEqual(gui.load_settings().get("language"), "ja")
+                        self.assertEqual(win.stack.get_visible_child_name(), "main")
+                        self.assertEqual(win.remove_btn.get_label(), "アンインストール")
+
+                        popen_cmds: list[list[str]] = []
+                        fake_proc = mock.MagicMock(stdout=[], poll=lambda: 0, wait=lambda: 0)
+                        with mock.patch.object(
+                            gui.subprocess, "Popen", side_effect=lambda cmd, **_kw: popen_cmds.append(cmd) or fake_proc
+                        ):
+                            win._start_privileged_action("remove", "demo-app")
+                        self.assertEqual(popen_cmds[0][:3], ["pkexec", gui.ROOT_HELPER, "--lang=ja"])
+                        win.busy = False
+
+                        win.language_dropdown.set_selected(gui.SUPPORTED_LANG_CODES.index("en"))
+                        self.assertEqual(win.remove_btn.get_label(), "Uninstall")
+                        win.language_dropdown.set_selected(gui.SUPPORTED_LANG_CODES.index("system"))
+                        gui.set_language("C")
+
                 about_dlg = win._build_about_dialog()
                 self.assertEqual(about_dlg.get_application_name(), "DebPilot")
                 self.assertEqual(about_dlg.get_version(), gui.APP_VERSION)
@@ -809,9 +850,14 @@ class TestDebPilotGUI(unittest.TestCase):
 
         GLib.timeout_add(250, checks)
         try:
-            rc = app.run(["debpilot"])
+            with (
+                mock.patch.object(gui, "_settings_path", return_value=outer_cfg / "settings.json"),
+                mock.patch.object(gui, "_default_prompt_skip_path", return_value=outer_cfg / "skip-default-prompt"),
+            ):
+                rc = app.run(["debpilot"])
         finally:
             gui.set_language()
+            outer_cfg_tmp.cleanup()
         self.assertEqual(rc, 0)
         if errors:
             raise errors[0]

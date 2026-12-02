@@ -40,7 +40,7 @@ except (ImportError, ValueError):
     GioUnix = None
 
 
-APP_VERSION = "0.4.4"
+APP_VERSION = "0.4.5"
 APP_ID = "dev.debpilot.DebPilot"
 DESKTOP_ID = f"{APP_ID}.desktop"
 DEB_MIME_TYPES = ("application/vnd.debian.binary-package", "application/x-deb")
@@ -70,7 +70,7 @@ LOCALE_DIR = _resolve_locale_dir()
 
 def set_language(lang: str | None = None) -> None:
     global _
-    languages = [lang] if lang else None
+    languages = [lang] if lang and lang != "system" else None
     trans = gettext.translation("debpilot", localedir=LOCALE_DIR, languages=languages, fallback=True)
     _ = trans.gettext
 
@@ -137,6 +137,26 @@ def load_settings() -> dict:
 
 
 COLOR_SCHEMES = ("system", "light", "dark")
+APP_LANGUAGES: tuple[tuple[str, str | None], ...] = (
+    ("system", None),
+    ("en", "English"),
+    ("zh_CN", "简体中文"),
+    ("zh_TW", "繁體中文"),
+    ("ja", "日本語"),
+    ("ko", "한국어"),
+    ("fr", "Français"),
+    ("de", "Deutsch"),
+    ("es", "Español"),
+    ("ru", "Русский"),
+    ("pt_BR", "Português (Brasil)"),
+)
+SUPPORTED_LANG_CODES = tuple(code for code, _name in APP_LANGUAGES)
+
+
+def normalize_language(lang: str | None) -> str:
+    return lang if lang in SUPPORTED_LANG_CODES else "system"
+
+
 _THEME_CSS_INSTALLED = False
 
 THEME_SWATCH_CSS = """
@@ -991,6 +1011,9 @@ class DebInstallerWindow(Adw.ApplicationWindow):
         settings = load_settings()
         self.auto_update_before_install = bool(settings.get("auto_update_before_install", False))
         self.color_scheme = apply_color_scheme(settings.get("color_scheme", "system"))
+        self.app_language = normalize_language(settings.get("language", "system"))
+        if self.app_language != "system":
+            set_language(self.app_language)
 
         _ensure_theme_css()
         self.connect("close-request", self._on_close_request)
@@ -1082,7 +1105,30 @@ class DebInstallerWindow(Adw.ApplicationWindow):
 
         container.append(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL, margin_top=4, margin_bottom=4, margin_start=6, margin_end=6))
 
-        # Row 2: Refresh APT sources toggle with real Gtk.Switch
+        # Row 2: Language selector (Follow system + 10 languages)
+        lang_row = Gtk.Box(
+            orientation=Gtk.Orientation.HORIZONTAL,
+            spacing=12,
+            margin_top=6,
+            margin_bottom=6,
+            margin_start=12,
+            margin_end=12,
+        )
+        lang_title = Gtk.Label(label=_("Language"), xalign=0, hexpand=True, valign=Gtk.Align.CENTER)
+        lang_title.add_css_class("heading")
+        lang_labels = [_("Follow system") if label is None else label for _code, label in APP_LANGUAGES]
+        lang_model = Gtk.StringList.new(lang_labels)
+        self.language_dropdown = Gtk.DropDown(model=lang_model, valign=Gtk.Align.CENTER)
+        self.language_dropdown.set_selected(SUPPORTED_LANG_CODES.index(self.app_language))
+        self.language_dropdown.set_sensitive(not self.busy)
+        self.language_dropdown.connect("notify::selected", self._on_language_dropdown_changed)
+        lang_row.append(lang_title)
+        lang_row.append(self.language_dropdown)
+        container.append(lang_row)
+
+        container.append(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL, margin_top=4, margin_bottom=4, margin_start=6, margin_end=6))
+
+        # Row 3: Refresh APT sources toggle with real Gtk.Switch
         refresh_row = Gtk.Box(
             orientation=Gtk.Orientation.HORIZONTAL,
             spacing=16,
@@ -1680,9 +1726,77 @@ class DebInstallerWindow(Adw.ApplicationWindow):
         self.color_scheme_action.connect("change-state", self._on_color_scheme_action_changed)
         self.add_action(self.color_scheme_action)
 
+        self.language_action = Gio.SimpleAction.new_stateful(
+            "language",
+            GLib.VariantType.new("s"),
+            GLib.Variant.new_string(self.app_language),
+        )
+        self.language_action.connect("change-state", self._on_language_action_changed)
+        self.add_action(self.language_action)
+
         about_action = Gio.SimpleAction.new("about", None)
         about_action.connect("activate", self._on_about_activated)
         self.add_action(about_action)
+
+    def _on_language_dropdown_changed(self, dropdown: Gtk.DropDown, _pspec) -> None:
+        idx = int(dropdown.get_selected())
+        if 0 <= idx < len(SUPPORTED_LANG_CODES):
+            code = SUPPORTED_LANG_CODES[idx]
+            if code != self.app_language:
+                self.language_action.change_state(GLib.Variant.new_string(code))
+
+    def _on_language_action_changed(self, action: Gio.SimpleAction, value: GLib.Variant) -> None:
+        if self.busy:
+            return
+        code = normalize_language(value.get_string())
+        action.set_state(GLib.Variant.new_string(code))
+        self.app_language = code
+        set_language(None if code == "system" else code)
+        settings = load_settings()
+        settings["language"] = code
+        save_settings(settings)
+        if self.menu_popover.get_visible():
+            self.menu_popover.popdown()
+            GLib.idle_add(self._rebuild_ui_preserving_state)
+        else:
+            self._rebuild_ui_preserving_state()
+
+    def _rebuild_ui_preserving_state(self) -> bool:
+        visible_page = self.stack.get_visible_child_name() or "empty"
+        error_desc = self.error_page.get_description() or ""
+        log_start, log_end = self.log_buffer.get_bounds()
+        saved_log = self.log_buffer.get_text(log_start, log_end, True)
+        log_expanded = self.log_expander.get_expanded()
+        dep_expanded = self.dep_expander.get_expanded()
+        progress_vis = self.progress_box.get_visible()
+        progress_frac = self.progress_bar.get_fraction()
+        saved_info = self.deb_info
+        saved_seq = self._load_seq
+
+        self._build_ui()
+        self._refresh_default_handler_prompt()
+
+        if visible_page == "main" and saved_info is not None:
+            self.deb_info = saved_info
+            self._set_hero_icon(saved_info.extracted_icon)
+            self._render_info(saved_info)
+            if saved_info.sim_ok or saved_info.sim_error:
+                self._on_simulate_done(saved_seq, saved_info)
+            self.dep_expander.set_expanded(dep_expanded)
+            self.stack.set_visible_child_name("main")
+        elif visible_page == "error":
+            self.error_page.set_description(error_desc)
+            self.stack.set_visible_child_name("error")
+        else:
+            self.stack.set_visible_child_name("empty")
+
+        if saved_log:
+            self.log_buffer.set_text(saved_log)
+            self.log_expander.set_subtitle(esc(_("Finished (click to view log)")))
+        self.log_expander.set_expanded(log_expanded)
+        self.progress_box.set_visible(progress_vis)
+        self.progress_bar.set_fraction(progress_frac)
+        return False
 
     def _on_theme_button_toggled(self, btn: Gtk.ToggleButton, scheme: str) -> None:
         if btn.get_active() and scheme != self.color_scheme:
@@ -1910,6 +2024,7 @@ class DebInstallerWindow(Adw.ApplicationWindow):
             and self.deb_info.relation in ("upgrade", "same", "downgrade", "partial", "rc")
         )
         self.remove_btn.set_sensitive(can_remove)
+        self.language_dropdown.set_sensitive(not busy)
         self.pty_bar.set_visible(busy)
         if busy:
             self.banner.set_revealed(False)
@@ -1946,7 +2061,10 @@ class DebInstallerWindow(Adw.ApplicationWindow):
         self.saw_dl_phase = False
         self._set_busy(True)
 
-        cmd = ["pkexec", ROOT_HELPER, action, target]
+        cmd = ["pkexec", ROOT_HELPER]
+        if self.app_language != "system":
+            cmd.append(f"--lang={self.app_language}")
+        cmd.extend([action, target])
 
         def worker() -> None:
             try:
@@ -2182,7 +2300,11 @@ class DebInstallerApp(Adw.Application):
     def do_startup(self) -> None:
         Adw.Application.do_startup(self)
         _ensure_theme_css()
-        apply_color_scheme(load_settings().get("color_scheme", "system"))
+        settings = load_settings()
+        apply_color_scheme(settings.get("color_scheme", "system"))
+        saved_lang = normalize_language(settings.get("language", "system"))
+        if saved_lang != "system":
+            set_language(saved_lang)
 
     def do_activate(self) -> None:
         win = self.props.active_window or DebInstallerWindow(self)

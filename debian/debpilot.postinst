@@ -1,0 +1,105 @@
+#!/bin/sh
+set -e
+
+. /usr/share/debconf/confmodule
+
+MIMEAPPS_FILE="/etc/xdg/mimeapps.list"
+DESKTOP_ID="dev.debpilot.DebPilot.desktop"
+
+set_etc_mimeapps() {
+    mkdir -p /etc/xdg
+    tmp=$(mktemp)
+    if [ -f "$MIMEAPPS_FILE" ]; then
+        awk -v desktop="$DESKTOP_ID" '
+        BEGIN {
+            in_def = 0
+            found_def = 0
+            saw_vnd = 0
+            saw_x = 0
+        }
+        /^\[.*\]$/ {
+            if (in_def) {
+                if (!saw_vnd) {
+                    print "application/vnd.debian.binary-package=" desktop
+                    saw_vnd = 1
+                }
+                if (!saw_x) {
+                    print "application/x-deb=" desktop
+                    saw_x = 1
+                }
+                in_def = 0
+            }
+            if ($0 == "[Default Applications]") {
+                in_def = 1
+                found_def = 1
+            }
+            print
+            next
+        }
+        in_def && $0 ~ /^application\/vnd\.debian\.binary-package=/ {
+            print "application/vnd.debian.binary-package=" desktop
+            saw_vnd = 1
+            next
+        }
+        in_def && $0 ~ /^application\/x-deb=/ {
+            print "application/x-deb=" desktop
+            saw_x = 1
+            next
+        }
+        { print }
+        END {
+            if (in_def) {
+                if (!saw_vnd) print "application/vnd.debian.binary-package=" desktop
+                if (!saw_x) print "application/x-deb=" desktop
+            } else if (!found_def) {
+                if (NR > 0) print ""
+                print "[Default Applications]"
+                print "application/vnd.debian.binary-package=" desktop
+                print "application/x-deb=" desktop
+            }
+        }' "$MIMEAPPS_FILE" > "$tmp"
+    else
+        cat > "$tmp" <<EOF
+[Default Applications]
+application/vnd.debian.binary-package=$DESKTOP_ID
+application/x-deb=$DESKTOP_ID
+EOF
+    fi
+    chmod 0644 "$tmp"
+    mv -f "$tmp" "$MIMEAPPS_FILE"
+}
+
+unset_etc_mimeapps() {
+    [ -f "$MIMEAPPS_FILE" ] || return 0
+    tmp=$(mktemp)
+    awk -v desktop="$DESKTOP_ID" '
+    $0 == "application/vnd.debian.binary-package=" desktop { next }
+    $0 == "application/x-deb=" desktop { next }
+    { print }' "$MIMEAPPS_FILE" > "$tmp"
+    if awk '
+        /^[[:space:]]*$/ || /^[[:space:]]*#/ || $0 == "[Default Applications]" { next }
+        { found = 1; exit 0 }
+        END { exit(found ? 0 : 1) }
+    ' "$tmp"; then
+        chmod 0644 "$tmp"
+        mv -f "$tmp" "$MIMEAPPS_FILE"
+    else
+        rm -f "$tmp" "$MIMEAPPS_FILE"
+    fi
+}
+
+case "$1" in
+    configure)
+        RET="true"
+        db_get debpilot/set-default-handler || true
+        if [ "$RET" = "true" ]; then
+            set_etc_mimeapps
+        else
+            unset_etc_mimeapps
+        fi
+        ;;
+esac
+
+#DEBHELPER#
+
+exit 0

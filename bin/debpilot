@@ -32,9 +32,17 @@ gi.require_version("Adw", "1")
 gi.require_version("GdkPixbuf", "2.0")
 from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango
 
+try:
+    gi.require_version("GioUnix", "2.0")
+    from gi.repository import GioUnix
+except (ImportError, ValueError):
+    GioUnix = None
 
-APP_VERSION = "0.2.0"
+
+APP_VERSION = "0.3.0"
 APP_ID = "dev.debpilot.DebPilot"
+DESKTOP_ID = f"{APP_ID}.desktop"
+DEB_MIME_TYPES = ("application/vnd.debian.binary-package", "application/x-deb")
 _SELF_DIR = Path(__file__).resolve().parent
 
 
@@ -71,6 +79,46 @@ EXT_QUALITY = {
 def esc(text: str) -> str:
     """Escape text for Adwaita widgets that parse Pango markup."""
     return GLib.markup_escape_text(text or "")
+
+
+def _get_desktop_app_info(desktop_id: str):
+    cls = getattr(GioUnix, "DesktopAppInfo", None) if GioUnix is not None else None
+    if cls is None:
+        cls = getattr(Gio, "DesktopAppInfo", None)
+    if cls is None:
+        return None
+    try:
+        return cls.new(desktop_id)
+    except (TypeError, GLib.Error):
+        return None
+
+
+def _default_prompt_skip_path() -> Path:
+    return Path(GLib.get_user_config_dir()) / "debpilot" / "skip-default-prompt"
+
+
+def check_default_deb_handler() -> tuple[bool, bool]:
+    app_info = _get_desktop_app_info(DESKTOP_ID)
+    if app_info is None:
+        return False, False
+    for mime in DEB_MIME_TYPES:
+        default = Gio.AppInfo.get_default_for_type(mime, False)
+        if default is None or default.get_id() != DESKTOP_ID:
+            return True, False
+    return True, True
+
+
+def set_as_default_deb_handler() -> bool:
+    app_info = _get_desktop_app_info(DESKTOP_ID)
+    if app_info is None:
+        return False
+    try:
+        for mime in DEB_MIME_TYPES:
+            if not app_info.set_as_default_for_type(mime):
+                return False
+        return True
+    except GLib.Error:
+        return False
 
 
 def format_bytes(size: int) -> str:
@@ -813,6 +861,7 @@ class DebInstallerWindow(Adw.ApplicationWindow):
         self.connect("close-request", self._on_close_request)
         self._build_ui()
         self._setup_drag_and_drop()
+        self._refresh_default_handler_prompt()
 
         if initial_path:
             self.load_deb(initial_path)
@@ -839,6 +888,47 @@ class DebInstallerWindow(Adw.ApplicationWindow):
         self.banner.set_revealed(False)
         self.banner.connect("button-clicked", self._on_banner_clicked)
         toolbar_view.add_top_bar(self.banner)
+
+        self.default_revealer = Gtk.Revealer(transition_type=Gtk.RevealerTransitionType.SLIDE_DOWN)
+        default_wrap = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        default_bar = Gtk.Box(
+            orientation=Gtk.Orientation.HORIZONTAL,
+            spacing=8,
+            margin_top=6,
+            margin_bottom=6,
+            margin_start=12,
+            margin_end=8,
+        )
+        default_bar.append(Gtk.Image.new_from_icon_name("dialog-information-symbolic"))
+        default_lbl = Gtk.Label(
+            label="当前双击 .deb 默认不由 DebPilot 打开",
+            xalign=0,
+            hexpand=True,
+            ellipsize=Pango.EllipsizeMode.END,
+        )
+        default_lbl.add_css_class("caption")
+        default_bar.append(default_lbl)
+
+        set_default_btn = Gtk.Button(label="设为默认", valign=Gtk.Align.CENTER)
+        set_default_btn.add_css_class("suggested-action")
+        set_default_btn.connect("clicked", self._on_set_default_clicked)
+        default_bar.append(set_default_btn)
+
+        dismiss_btn = Gtk.Button(
+            icon_name="window-close-symbolic",
+            tooltip_text="不再提示",
+            valign=Gtk.Align.CENTER,
+        )
+        dismiss_btn.add_css_class("flat")
+        dismiss_btn.add_css_class("circular")
+        dismiss_btn.connect("clicked", self._on_dismiss_default_prompt)
+        default_bar.append(dismiss_btn)
+
+        default_wrap.append(default_bar)
+        default_wrap.append(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL))
+        self.default_revealer.set_child(default_wrap)
+        self.default_revealer.set_reveal_child(False)
+        toolbar_view.add_top_bar(self.default_revealer)
 
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
 
@@ -1242,6 +1332,27 @@ class DebInstallerWindow(Adw.ApplicationWindow):
             self.dep_list_label.set_text("\n\n".join(detail_lines))
         return False
 
+    def _refresh_default_handler_prompt(self) -> None:
+        registered, is_default = check_default_deb_handler()
+        should_show = registered and (not is_default) and (not _default_prompt_skip_path().exists())
+        self.default_revealer.set_reveal_child(should_show)
+
+    def _on_set_default_clicked(self, _btn: Gtk.Button) -> None:
+        if set_as_default_deb_handler():
+            self.default_revealer.set_reveal_child(False)
+            self.toast_overlay.add_toast(Adw.Toast(title="已将 DebPilot 设为 .deb 文件默认打开方式"))
+        else:
+            self.toast_overlay.add_toast(Adw.Toast(title="设置失败，请在文件管理器右键 .deb 手动设为默认"))
+
+    def _on_dismiss_default_prompt(self, _btn: Gtk.Button) -> None:
+        flag = _default_prompt_skip_path()
+        try:
+            flag.parent.mkdir(parents=True, exist_ok=True)
+            flag.write_text("1\n", encoding="utf-8")
+        except OSError:
+            pass
+        self.default_revealer.set_reveal_child(False)
+
     def _show_banner(self, title: str, button_label: str, kind: str) -> None:
         self.banner_action_kind = kind
         self.banner.set_title(title)
@@ -1600,6 +1711,8 @@ class DebInstallerWindow(Adw.ApplicationWindow):
                 ).start()
             except ValueError:
                 pass
+        if rc == 0:
+            self._refresh_default_handler_prompt()
         return False
 
     def _on_close_request(self, _win: Adw.ApplicationWindow) -> bool:

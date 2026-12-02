@@ -360,6 +360,64 @@ print "PERL_OK:$cap:$go_ret:$gval\n";
             self.assertEqual(rc_ok, 0)
             self.assertEqual(mock_run.call_args[0][0], ["apt-get", "purge", "-y", "demo-pkg"])
 
+    def test_postinst_and_postrm_mimeapps_lifecycle(self) -> None:
+        postinst_src = (REPO_ROOT / "debian" / "debpilot.postinst").read_text(encoding="utf-8")
+        postrm_src = (REPO_ROOT / "debian" / "debpilot.postrm").read_text(encoding="utf-8")
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            mime_file = tmp / "etc" / "xdg" / "mimeapps.list"
+            mime_file.parent.mkdir(parents=True)
+
+            # Stub debconf confmodule so we can execute the exact maintainer scripts safely
+            stub = tmp / "confmodule.sh"
+            stub.write_text('db_get() { RET="${TEST_DB_RET:-true}"; return 0; }\n', encoding="utf-8")
+
+            p_inst = tmp / "postinst.sh"
+            p_inst.write_text(
+                postinst_src.replace("/usr/share/debconf/confmodule", str(stub))
+                .replace("/etc/xdg/mimeapps.list", str(mime_file))
+                .replace("mkdir -p /etc/xdg", f"mkdir -p {mime_file.parent}"),
+                encoding="utf-8",
+            )
+            p_rm = tmp / "postrm.sh"
+            p_rm.write_text(
+                postrm_src.replace("/etc/xdg/mimeapps.list", str(mime_file)),
+                encoding="utf-8",
+            )
+
+            # 1. Existing mimeapps.list with other sections and unrelated defaults
+            mime_file.write_text(
+                "[Default Applications]\n"
+                "text/html=firefox.desktop\n"
+                "application/x-deb=old.desktop\n\n"
+                "[Added Associations]\n"
+                "text/plain=gedit.desktop;\n",
+                encoding="utf-8",
+            )
+            env = os.environ.copy()
+            env["TEST_DB_RET"] = "true"
+            subprocess.run(["sh", str(p_inst), "configure"], check=True, env=env)
+            content = mime_file.read_text(encoding="utf-8")
+            self.assertIn("text/html=firefox.desktop", content)
+            self.assertIn("application/x-deb=dev.debpilot.DebPilot.desktop", content)
+            self.assertIn("application/vnd.debian.binary-package=dev.debpilot.DebPilot.desktop", content)
+            self.assertIn("text/plain=gedit.desktop;", content)
+            self.assertEqual(mime_file.stat().st_mode & 0o777, 0o644)
+
+            # 2. Removing package preserves unrelated entries
+            subprocess.run(["sh", str(p_rm), "remove"], check=True, env=env)
+            after_rm = mime_file.read_text(encoding="utf-8")
+            self.assertIn("text/html=firefox.desktop", after_rm)
+            self.assertNotIn("dev.debpilot.DebPilot.desktop", after_rm)
+
+            # 3. Fresh file created when absent, then deleted completely on purge
+            mime_file.unlink()
+            subprocess.run(["sh", str(p_inst), "configure"], check=True, env=env)
+            self.assertTrue(mime_file.exists())
+            subprocess.run(["sh", str(p_rm), "purge"], check=True, env=env)
+            self.assertFalse(mime_file.exists())
+
 
 @unittest.skipUnless(
     bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")),
@@ -534,6 +592,30 @@ class TestDebPilotGUI(unittest.TestCase):
                 win.last_action = "purge"
                 win._handle_diagnostic({"type": "diagnostic", "kind": "stale_index"})
                 self.assertFalse(win.banner.get_revealed())
+
+                # Test in-app default .deb handler prompt bar & dismiss persistence
+                with tempfile.TemporaryDirectory() as cfg_dir:
+                    skip_path = Path(cfg_dir) / "debpilot" / "skip-default-prompt"
+                    with (
+                        mock.patch.object(gui, "_default_prompt_skip_path", return_value=skip_path),
+                        mock.patch.object(gui, "check_default_deb_handler", return_value=(True, False)),
+                    ):
+                        win._refresh_default_handler_prompt()
+                        self.assertTrue(win.default_revealer.get_reveal_child())
+
+                        with mock.patch.object(gui, "set_as_default_deb_handler", return_value=True) as mock_set_def:
+                            win._on_set_default_clicked(None)
+                        mock_set_def.assert_called_once()
+                        self.assertFalse(win.default_revealer.get_reveal_child())
+
+                        win._refresh_default_handler_prompt()
+                        self.assertTrue(win.default_revealer.get_reveal_child())
+                        win._on_dismiss_default_prompt(None)
+                        self.assertTrue(skip_path.exists())
+                        self.assertFalse(win.default_revealer.get_reveal_child())
+
+                        win._refresh_default_handler_prompt()
+                        self.assertFalse(win.default_revealer.get_reveal_child())
             except BaseException as exc:  # pragma: no cover
                 errors.append(exc)
             finally:

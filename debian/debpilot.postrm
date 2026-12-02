@@ -1,0 +1,34 @@
+#!/bin/sh
+set -e
+
+MIMEAPPS_FILE="/etc/xdg/mimeapps.list"
+DESKTOP_ID="dev.debpilot.DebPilot.desktop"
+
+unset_etc_mimeapps() {
+    [ -f "$MIMEAPPS_FILE" ] || return 0
+    tmp=$(mktemp)
+    awk -v desktop="$DESKTOP_ID" '
+    $0 == "application/vnd.debian.binary-package=" desktop { next }
+    $0 == "application/x-deb=" desktop { next }
+    { print }' "$MIMEAPPS_FILE" > "$tmp"
+    if awk '
+        /^[[:space:]]*$/ || /^[[:space:]]*#/ || $0 == "[Default Applications]" { next }
+        { found = 1; exit 0 }
+        END { exit(found ? 0 : 1) }
+    ' "$tmp"; then
+        chmod 0644 "$tmp"
+        mv -f "$tmp" "$MIMEAPPS_FILE"
+    else
+        rm -f "$tmp" "$MIMEAPPS_FILE"
+    fi
+}
+
+case "$1" in
+    remove|purge|disappear)
+        unset_etc_mimeapps
+        ;;
+esac
+
+#DEBHELPER#
+
+exit 0

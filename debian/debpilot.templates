@@ -1,0 +1,14 @@
+Template: debpilot/set-default-handler
+Type: boolean
+Default: true
+Description: Set DebPilot as the default handler for .deb packages?
+ DebPilot can register itself as the system-wide default application for
+ opening .deb package files via /etc/xdg/mimeapps.list.
+ .
+ Any user who previously chose another application in their file manager
+ will keep their personal setting unless they change it in DebPilot.
+Description-zh_CN.UTF-8: 是否将 DebPilot 设为 .deb 软件包的默认打开方式？
+ DebPilot 可以将自身注册为系统级 .deb 软件包的默认打开程序（写入
+ /etc/xdg/mimeapps.list）。
+ .
+ 如果个别用户之前已在文件管理器中单独指定过其他程序，其个人设置将保持不变。

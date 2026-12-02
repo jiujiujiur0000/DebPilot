@@ -1,3 +1,12 @@
+debpilot (0.3.0-1) unstable; urgency=medium
+
+  * Ask via debconf during installation to register DebPilot as the default
+    .deb handler in /etc/xdg/mimeapps.list, and clean it up in postrm.
+  * Add a dismissible in-app prompt bar to set DebPilot as default for the
+    current user when overridden by ~/.config/mimeapps.list.
+
+ -- ren_pingjing <1458858779@qq.com>  Wed, 02 Dec 2026 16:22:00 +0800
+
 debpilot (0.2.0-1) unstable; urgency=medium
 
   * Extract embedded application icons from .deb packages (.desktop Icon=

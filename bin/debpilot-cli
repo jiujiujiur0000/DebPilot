@@ -1,0 +1,121 @@
+#!/usr/bin/env bash
+set -u
+
+pause_exit() {
+    local code="${1:-0}"
+    if [[ "${NO_PAUSE:-0}" -eq 1 ]]; then
+        exit "$code"
+    fi
+    echo ""
+    read -n 1 -s -r -p "按任意键关闭窗口..." || true
+    echo ""
+    exit "$code"
+}
+
+SIMULATE=0
+NO_PAUSE=0
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        -s|--simulate)
+            SIMULATE=1
+            shift
+            ;;
+        --no-pause)
+            NO_PAUSE=1
+            shift
+            ;;
+        --)
+            shift
+            break
+            ;;
+        *)
+            break
+            ;;
+    esac
+done
+
+if [[ $# -lt 1 || -z "${1:-}" ]]; then
+    echo "用法: $0 <package.deb>"
+    echo "提示: 请双击 .deb 文件或通过文件管理器右键“打开方式”调用。"
+    pause_exit 1
+fi
+
+input="$1"
+if [[ "$input" == file://* ]]; then
+    if command -v python3 >/dev/null 2>&1; then
+        input=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.unquote(sys.argv[1][7:]))' "$input")
+    else
+        input="${input#file://}"
+    fi
+fi
+
+if ! deb_path=$(realpath -- "$input" 2>/dev/null) || [[ ! -f "$deb_path" ]]; then
+    echo "❌ 找不到文件: $input"
+    pause_exit 1
+fi
+
+if ! pkg_name=$(dpkg-deb -f "$deb_path" Package 2>/dev/null) || [[ -z "$pkg_name" ]]; then
+    echo "❌ 这不是一个有效的 .deb 软件包: $deb_path"
+    pause_exit 1
+fi
+
+pkg_ver=$(dpkg-deb -f "$deb_path" Version 2>/dev/null || echo "未知")
+pkg_arch=$(dpkg-deb -f "$deb_path" Architecture 2>/dev/null || echo "未知")
+pkg_desc=$(dpkg-deb -f "$deb_path" Description 2>/dev/null | awk 'NF { $1=$1; print; exit }' || echo "")
+
+installed_info=$(dpkg-query -W -f='${db:Status-Abbrev}\t${Version}' "$pkg_name" 2>/dev/null || true)
+if [[ -n "$installed_info" ]]; then
+    status_code="${installed_info%%$'\t'*}"
+    installed_ver="${installed_info#*$'\t'}"
+    if [[ "$status_code" == ii* ]]; then
+        current_status="已安装 ($installed_ver)"
+    else
+        current_status="状态 $status_code ($installed_ver)"
+    fi
+else
+    current_status="未安装"
+fi
+
+echo "============================================================"
+echo "  DebPilot CLI · APT 本地 DEB 安装器"
+echo "============================================================"
+echo "  包名     : $pkg_name"
+echo "  版本     : $pkg_ver"
+echo "  架构     : $pkg_arch"
+echo "  当前状态 : $current_status"
+if [[ -n "$pkg_desc" ]]; then
+    echo "  简介     : $pkg_desc"
+fi
+echo "  文件     : $deb_path"
+echo "============================================================"
+echo ""
+
+if [[ $SIMULATE -eq 1 ]]; then
+    apt install --simulate "$deb_path"
+    rc=$?
+else
+    sudo apt install "$deb_path"
+    rc=$?
+
+    if [[ $rc -ne 0 ]]; then
+        echo ""
+        echo "⚠️  安装未完成 (退出码: $rc)。"
+        echo "    如果是因为你输入了 n 取消，直接回车即可关闭；"
+        echo "    如果是因为源缓存过期导致找不到依赖，可输入 r 更新源后重试。"
+        read -r -p "输入 r 执行 sudo apt update 并重试，直接回车关闭 [r/Enter]: " choice || choice=""
+        if [[ "$choice" == "r" || "$choice" == "R" ]]; then
+            echo ""
+            sudo apt update && sudo apt install "$deb_path"
+            rc=$?
+        fi
+    fi
+fi
+
+echo ""
+if [[ $rc -eq 0 ]]; then
+    echo "✅ 完成！"
+else
+    echo "❌ 已结束 (退出码: $rc)"
+fi
+
+pause_exit "$rc"

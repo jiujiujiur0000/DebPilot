@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1.0/policyconfig.dtd">
+<policyconfig>
+  <vendor>DebPilot</vendor>
+  <icon_name>debpilot</icon_name>
+
+  <action id="dev.debpilot.DebPilot.root-helper">
+    <description>Run DebPilot package manager helper</description>
+    <description xml:lang="zh_CN">运行 DebPilot 软件包管理助手</description>
+    <message>Authentication is required to install, remove, or repair Debian packages</message>
+    <message xml:lang="zh_CN">安装、卸载或修复 .deb 软件包需要管理员授权</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/debpilot/debpilot-root-helper</annotate>
+  </action>
+</policyconfig>

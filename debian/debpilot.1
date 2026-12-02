@@ -1,0 +1,18 @@
+.TH DEBPILOT 1 "December 2026" "DebPilot 0.1.0" "User Commands"
+.SH NAME
+debpilot \- modern GTK 4 / Libadwaita GUI installer for local .deb packages
+.SH SYNOPSIS
+.B debpilot
+[\fIFILE.deb\fR]
+.SH DESCRIPTION
+.B debpilot
+is a lightweight graphical installer for local Debian (.deb) packages powered
+directly by native \fBapt-get\fR and \fBdpkg\fR.
+It displays package metadata and simulated dependency changes, tracks real-time
+installation progress via APT::Status-Fd, handles debconf passthrough dialogs
+and dpkg conffile conflict prompts inside the GUI, and provides one-click
+diagnostics for interrupted dpkg states, lock holders, and stale APT caches.
+.SH SEE ALSO
+.BR debpilot-cli (1),
+.BR apt (8),
+.BR dpkg (1)

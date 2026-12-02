@@ -1,0 +1,10 @@
+debpilot (0.1.0-1) unstable; urgency=medium
+
+  * Initial release of DebPilot:
+    - GTK 4 + Libadwaita GUI for local .deb packages backed by native apt-get.
+    - Real-time APT::Status-Fd progress and PTY interactive terminal bridge.
+    - Native debconf passthrough dialog and dpkg conffile conflict prompt.
+    - Downgrade/removal checks, lock diagnostics, and one-click dpkg repair.
+    - Polkit policy and CLI terminal fallback (debpilot-cli).
+
+ -- ren_pingjing <1458858779@qq.com>  Wed, 02 Dec 2026 13:52:00 +0800

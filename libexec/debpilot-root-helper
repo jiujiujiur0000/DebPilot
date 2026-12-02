@@ -1,0 +1,586 @@
+#!/usr/bin/env python3
+"""Privileged helper invoked via pkexec.
+
+Multiplexes:
+1. Real PTY (with controlling terminal) for apt-get/dpkg output and interactive stdin
+2. APT::Status-Fd pipe for machine-readable progress and conffile events
+3. Unix domain socket (DEBCONF_PIPE) for DEBIAN_FRONTEND=passthrough dialogs
+"""
+
+from __future__ import annotations
+
+import fcntl
+import json
+import os
+import pty
+import re
+import selectors
+import shutil
+import socket
+import struct
+import subprocess
+import sys
+import tempfile
+import termios
+import time
+
+
+VALID_PKG_RE = re.compile(r"^[a-z0-9][a-z0-9+.:-]+$")
+ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[()][0-9A-Za-z]")
+LOCK_FILES = (
+    "/var/lib/dpkg/lock-frontend",
+    "/var/lib/dpkg/lock",
+    "/var/lib/apt/lists/lock",
+    "/var/cache/apt/archives/lock",
+)
+
+
+def emit(payload: dict) -> None:
+    sys.stdout.write(json.dumps(payload, ensure_ascii=False) + "\n")
+    sys.stdout.flush()
+
+
+def strip_ansi(text: str) -> str:
+    return ANSI_RE.sub("", text)
+
+
+def split_debconf_choices(raw: str) -> list[str]:
+    """Match Debconf::Question::choices_split escaping rules."""
+    if not raw:
+        return []
+    items: list[str] = []
+    cur: list[str] = []
+    for chunk in re.split(r"(\\[, ]|,\s+)", raw):
+        if chunk in (r"\,", r"\ "):
+            cur.append(chunk[1])
+        elif re.fullmatch(r",\s+", chunk):
+            items.append("".join(cur))
+            cur = []
+        else:
+            cur.append(chunk)
+    tail = "".join(cur)
+    if tail != "":
+        items.append(tail)
+    return items
+
+
+class DebconfServer:
+    """Implements Debconf::FrontEnd::Passthrough protocol over a Unix socket."""
+
+    def __init__(self, sock_path: str) -> None:
+        self.sock_path = sock_path
+        self.server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.server.bind(sock_path)
+        os.chmod(sock_path, 0o600)
+        self.server.listen(8)
+        self.server.setblocking(False)
+
+        self.clients: dict[int, tuple[socket.socket, bytearray]] = {}
+        self.can_backup = False
+        self.title = "软件包配置"
+        self.templates: dict[str, dict[str, str]] = {}
+        self.values: dict[str, str] = {}
+        self.substs: dict[str, dict[str, str]] = {}
+        self.pending: list[str] = []
+        self.next_req_id = 1
+        self.waiting_go: tuple[int, socket.socket, list[str]] | None = None
+        self.prog_min = 0
+        self.prog_max = 100
+        self.prog_val = 0
+
+    def close(self) -> None:
+        for sock, _ in list(self.clients.values()):
+            try:
+                sock.close()
+            except OSError:
+                pass
+        self.clients.clear()
+        try:
+            self.server.close()
+        except OSError:
+            pass
+
+    def _subst(self, tag: str, text: str) -> str:
+        mapping = self.substs.get(tag)
+        if not mapping or "${" not in text:
+            return text
+        return re.sub(r"\$\{([^}]+)\}", lambda m: mapping.get(m.group(1), m.group(0)), text)
+
+    @staticmethod
+    def _send_reply(sock: socket.socket, line: str) -> None:
+        try:
+            sock.sendall((line.replace("\n", "\\n") + "\n").encode("utf-8"))
+        except OSError:
+            pass
+
+    def handle_command(self, sock: socket.socket, raw_line: str) -> None:
+        line = raw_line.rstrip("\r\n")
+        if not line:
+            return
+        parts = line.split(" ", 1)
+        cmd = parts[0].upper()
+        rest = parts[1] if len(parts) > 1 else ""
+
+        if cmd == "CAPB":
+            if "backup" in rest.split():
+                self.can_backup = True
+            self._send_reply(sock, "0 backup")
+            return
+
+        if cmd == "TITLE":
+            self.title = rest or self.title
+            self._send_reply(sock, "0")
+            return
+
+        if cmd == "SETTITLE":
+            tmpl = self.templates.get(rest, {})
+            desc = tmpl.get("description", "")
+            if desc:
+                self.title = self._subst(rest, desc)
+            self._send_reply(sock, "0")
+            return
+
+        if cmd == "DATA":
+            sub = rest.split(" ", 2)
+            if len(sub) >= 2:
+                tag, item = sub[0], sub[1]
+                val = sub[2].replace("\\n", "\n") if len(sub) > 2 else ""
+                self.templates.setdefault(tag, {})[item] = val
+            self._send_reply(sock, "0")
+            return
+
+        if cmd == "SET":
+            sub = rest.split(" ", 1)
+            tag = sub[0]
+            val = sub[1].replace("\\n", "\n") if len(sub) > 1 else ""
+            self.values[tag] = val
+            self._send_reply(sock, "0")
+            return
+
+        if cmd == "SUBST":
+            sub = rest.split(" ", 2)
+            if len(sub) >= 2:
+                tag, var = sub[0], sub[1]
+                val = sub[2].replace("\\n", "\n") if len(sub) > 2 else ""
+                self.substs.setdefault(tag, {})[var] = val
+            self._send_reply(sock, "0")
+            return
+
+        if cmd == "INPUT":
+            sub = rest.split(" ", 1)
+            if len(sub) == 2:
+                tag = sub[1]
+                if tag not in self.pending:
+                    self.pending.append(tag)
+            self._send_reply(sock, "0")
+            return
+
+        if cmd == "GET":
+            val = self.values.get(rest, "")
+            self._send_reply(sock, f"0 {val}")
+            return
+
+        if cmd == "GO":
+            if not self.pending:
+                self._send_reply(sock, "0 ok")
+                return
+            tags = list(self.pending)
+            self.pending.clear()
+            questions = []
+            for tag in tags:
+                tmpl = self.templates.get(tag, {})
+                q_type = tmpl.get("type", "note")
+                desc = self._subst(tag, tmpl.get("description", tag))
+                ext = self._subst(tag, tmpl.get("extended_description", ""))
+                raw_choices = self._subst(tag, tmpl.get("choices", ""))
+                choices = split_debconf_choices(raw_choices) if q_type in ("select", "multiselect") else []
+                questions.append(
+                    {
+                        "tag": tag,
+                        "type": q_type,
+                        "description": desc,
+                        "extended_description": ext,
+                        "choices": choices,
+                        "default": self.values.get(tag, ""),
+                    }
+                )
+            req_id = self.next_req_id
+            self.next_req_id += 1
+            self.waiting_go = (req_id, sock, tags)
+            emit(
+                {
+                    "type": "debconf_go",
+                    "id": req_id,
+                    "title": self.title,
+                    "can_backup": self.can_backup,
+                    "questions": questions,
+                }
+            )
+            return
+
+        if cmd == "PROGRESS":
+            sub = rest.split(" ", 3)
+            action = sub[0].upper() if sub else ""
+            if action == "START" and len(sub) >= 4:
+                self.prog_min = int(sub[1])
+                self.prog_max = int(sub[2])
+                self.prog_val = self.prog_min
+                tag = sub[3]
+                desc = self._subst(tag, self.templates.get(tag, {}).get("description", ""))
+                emit({"type": "debconf_progress", "action": "start", "text": desc, "fraction": 0.0})
+            elif action == "SET" and len(sub) >= 2:
+                self.prog_val = int(sub[1])
+                span = max(1, self.prog_max - self.prog_min)
+                frac = max(0.0, min(1.0, (self.prog_val - self.prog_min) / span))
+                emit({"type": "debconf_progress", "action": "set", "fraction": frac})
+            elif action == "STEP" and len(sub) >= 2:
+                self.prog_val += int(sub[1])
+                span = max(1, self.prog_max - self.prog_min)
+                frac = max(0.0, min(1.0, (self.prog_val - self.prog_min) / span))
+                emit({"type": "debconf_progress", "action": "set", "fraction": frac})
+            elif action == "INFO" and len(sub) >= 2:
+                tag = sub[1]
+                desc = self._subst(tag, self.templates.get(tag, {}).get("description", ""))
+                emit({"type": "debconf_progress", "action": "info", "text": desc})
+            elif action == "STOP":
+                emit({"type": "debconf_progress", "action": "stop"})
+            self._send_reply(sock, "0")
+            return
+
+        if cmd == "STOP":
+            self._send_reply(sock, "0")
+            return
+
+        self._send_reply(sock, "0")
+
+    def complete_go(self, req_id: int, code: int, answers: dict[str, str]) -> None:
+        if not self.waiting_go or self.waiting_go[0] != req_id:
+            return
+        _, sock, _ = self.waiting_go
+        self.waiting_go = None
+        for k, v in answers.items():
+            self.values[k] = v
+        reply = "30 backup" if code == 30 else "0 ok"
+        self._send_reply(sock, reply)
+
+
+def find_lock_holders() -> list[dict[str, str]]:
+    holders: list[dict[str, str]] = []
+    seen: set[tuple[str, str]] = set()
+    for lock_path in LOCK_FILES:
+        if not os.path.exists(lock_path):
+            continue
+        res = subprocess.run(["fuser", lock_path], capture_output=True, text=True)
+        pids = res.stdout.strip().split()
+        for raw_pid in pids:
+            pid = raw_pid.strip().rstrip("m")
+            if not pid.isdigit():
+                continue
+            comm = "未知进程"
+            try:
+                with open(f"/proc/{pid}/comm", "r", encoding="utf-8", errors="replace") as fh:
+                    comm = fh.read().strip() or comm
+            except OSError:
+                pass
+            key = (pid, lock_path)
+            if key not in seen:
+                seen.add(key)
+                holders.append({"pid": pid, "comm": comm, "lock": lock_path})
+    return holders
+
+
+def run_cmd(cmd_args: list[str], env: dict[str, str], use_status_fd: bool = True) -> tuple[int, str]:
+    tmp_dir = tempfile.mkdtemp(prefix="apt-deb-dc-")
+    sock_path = os.path.join(tmp_dir, "debconf.sock")
+    debconf_srv = DebconfServer(sock_path)
+
+    master_fd, slave_fd = pty.openpty()
+    fcntl.ioctl(master_fd, termios.TIOCSWINSZ, struct.pack("HHHH", 32, 104, 0, 0))
+
+    run_env = env.copy()
+    run_env["DEBIAN_FRONTEND"] = "passthrough"
+    run_env["DEBCONF_PIPE"] = sock_path
+    run_env["PAGER"] = "cat"
+    run_env["DPKG_PAGER"] = "cat"
+    run_env.setdefault("TERM", "xterm-256color")
+
+    pass_fds: list[int] = [slave_fd]
+    status_r_fd: int | None = None
+
+    final_cmd = list(cmd_args)
+    if use_status_fd:
+        status_r_fd, status_w_fd = os.pipe()
+        os.set_inheritable(status_w_fd, True)
+        pass_fds.append(status_w_fd)
+        # Insert APT::Status-Fd right after apt-get
+        final_cmd = [cmd_args[0], "-o", f"APT::Status-Fd={status_w_fd}", *cmd_args[1:]]
+
+    emit({"type": "log", "text": f"$ {' '.join(cmd_args)}", "newline": True})
+
+    def child_setup() -> None:
+        os.setsid()
+        fcntl.ioctl(slave_fd, termios.TIOCSCTTY, 0)
+        os.dup2(slave_fd, 0)
+        os.dup2(slave_fd, 1)
+        os.dup2(slave_fd, 2)
+        if slave_fd > 2:
+            os.close(slave_fd)
+
+    proc = subprocess.Popen(
+        final_cmd,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        env=run_env,
+        pass_fds=tuple(pass_fds),
+        preexec_fn=child_setup,
+        close_fds=True,
+    )
+
+    os.close(slave_fd)
+    if use_status_fd:
+        os.close(status_w_fd)  # type: ignore[possibly-undefined]
+
+    sel = selectors.DefaultSelector()
+    sel.register(master_fd, selectors.EVENT_READ, data="pty")
+    if status_r_fd is not None:
+        sel.register(status_r_fd, selectors.EVENT_READ, data="status")
+    sel.register(debconf_srv.server.fileno(), selectors.EVENT_READ, data="dc_accept")
+
+    stdin_fd = sys.stdin.fileno()
+    os.set_blocking(stdin_fd, False)
+    sel.register(stdin_fd, selectors.EVENT_READ, data="gui_stdin")
+
+    pty_buf = bytearray()
+    status_buf = bytearray()
+    stdin_buf = bytearray()
+    captured_tail: list[str] = []
+    last_pty_time = 0.0
+    master_closed = False
+
+    def flush_pty_line(text: str, newline: bool) -> None:
+        clean = strip_ansi(text)
+        if not clean and newline:
+            emit({"type": "log", "text": "", "newline": True})
+            return
+        if clean:
+            captured_tail.append(clean)
+            if len(captured_tail) > 120:
+                del captured_tail[0]
+            emit({"type": "log", "text": clean, "newline": newline})
+
+    def drain_pty_bytes(raw: bytes) -> None:
+        nonlocal last_pty_time
+        last_pty_time = time.monotonic()
+        pty_buf.extend(raw.replace(b"\r\n", b"\n"))
+        while b"\n" in pty_buf:
+            line_b, _, rest = pty_buf.partition(b"\n")
+            pty_buf[:] = rest
+            # If line has \r (e.g. apt percentage redraw), keep final segment
+            if b"\r" in line_b:
+                line_b = line_b.rsplit(b"\r", 1)[-1]
+            flush_pty_line(line_b.decode("utf-8", errors="replace"), True)
+
+    try:
+        while True:
+            # Stop once process finished and pty + status pipes closed
+            active_tags = {k.data for k in sel.get_map().values()}
+            if "pty" not in active_tags and "status" not in active_tags and proc.poll() is not None:
+                break
+
+            events = sel.select(timeout=0.12)
+            if not events and pty_buf and (time.monotonic() - last_pty_time) >= 0.12:
+                partial_b = bytes(pty_buf)
+                pty_buf.clear()
+                if b"\r" in partial_b:
+                    partial_b = partial_b.rsplit(b"\r", 1)[-1]
+                text = partial_b.decode("utf-8", errors="replace")
+                if text.strip():
+                    flush_pty_line(text, False)
+
+            for key, _ in events:
+                tag = key.data
+                if tag == "pty":
+                    try:
+                        chunk = os.read(master_fd, 4096)
+                    except OSError:
+                        chunk = b""
+                    if not chunk:
+                        if pty_buf:
+                            flush_pty_line(pty_buf.decode("utf-8", errors="replace"), True)
+                            pty_buf.clear()
+                        sel.unregister(master_fd)
+                        os.close(master_fd)
+                        master_closed = True
+                    else:
+                        drain_pty_bytes(chunk)
+
+                elif tag == "status":
+                    assert status_r_fd is not None
+                    try:
+                        chunk = os.read(status_r_fd, 4096)
+                    except OSError:
+                        chunk = b""
+                    if not chunk:
+                        if status_buf:
+                            emit({"type": "status", "line": status_buf.decode("utf-8", errors="replace").strip()})
+                            status_buf.clear()
+                        sel.unregister(status_r_fd)
+                        os.close(status_r_fd)
+                    else:
+                        status_buf.extend(chunk)
+                        while b"\n" in status_buf:
+                            line_b, _, rest = status_buf.partition(b"\n")
+                            status_buf[:] = rest
+                            emit({"type": "status", "line": line_b.decode("utf-8", errors="replace").strip()})
+
+                elif tag == "dc_accept":
+                    try:
+                        csock, _ = debconf_srv.server.accept()
+                        csock.setblocking(False)
+                        cfd = csock.fileno()
+                        debconf_srv.clients[cfd] = (csock, bytearray())
+                        sel.register(cfd, selectors.EVENT_READ, data=("dc_client", cfd))
+                    except OSError:
+                        pass
+
+                elif isinstance(tag, tuple) and tag[0] == "dc_client":
+                    cfd = tag[1]
+                    csock, cbuf = debconf_srv.clients[cfd]
+                    try:
+                        chunk = csock.recv(4096)
+                    except OSError:
+                        chunk = b""
+                    if not chunk:
+                        sel.unregister(cfd)
+                        csock.close()
+                        debconf_srv.clients.pop(cfd, None)
+                    else:
+                        cbuf.extend(chunk)
+                        while b"\n" in cbuf:
+                            line_b, _, rest = cbuf.partition(b"\n")
+                            cbuf[:] = rest
+                            debconf_srv.handle_command(csock, line_b.decode("utf-8", errors="replace"))
+
+                elif tag == "gui_stdin":
+                    try:
+                        chunk = os.read(stdin_fd, 4096)
+                    except OSError:
+                        chunk = b""
+                    if not chunk:
+                        sel.unregister(stdin_fd)
+                    else:
+                        stdin_buf.extend(chunk)
+                        while b"\n" in stdin_buf:
+                            line_b, _, rest = stdin_buf.partition(b"\n")
+                            stdin_buf[:] = rest
+                            try:
+                                msg = json.loads(line_b.decode("utf-8", errors="replace"))
+                            except json.JSONDecodeError:
+                                continue
+                            mtype = msg.get("type")
+                            if mtype == "debconf_go_reply":
+                                debconf_srv.complete_go(
+                                    int(msg.get("id", 0)),
+                                    int(msg.get("code", 0)),
+                                    msg.get("answers", {}),
+                                )
+                            elif mtype == "tty_input" and not master_closed:
+                                data = str(msg.get("data", ""))
+                                try:
+                                    os.write(master_fd, data.encode("utf-8"))
+                                except OSError:
+                                    pass
+
+        rc = proc.wait()
+        return rc, "\n".join(captured_tail)
+    finally:
+        sel.close()
+        debconf_srv.close()
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+def emit_diagnostics(rc: int, log_text: str) -> None:
+    if rc == 0:
+        return
+    lower = log_text.lower()
+    if "dpkg --configure -a" in lower or "dpkg was interrupted" in lower or "被中断" in log_text:
+        emit({"type": "diagnostic", "kind": "dpkg_interrupted"})
+    elif "could not get lock" in lower or "unable to lock" in lower or "无法获得锁" in log_text or "缓存锁" in log_text:
+        emit({"type": "diagnostic", "kind": "lock_held", "holders": find_lock_holders()})
+    elif "404" in log_text or "failed to fetch" in lower or "无法下载" in log_text or "unable to locate package" in lower or "有未能满足的依赖关系" in log_text or "unmet dependencies" in lower:
+        emit({"type": "diagnostic", "kind": "stale_index"})
+
+
+def main() -> int:
+    if len(sys.argv) != 3:
+        emit({"type": "log", "text": "用法错误: 需要 <action> <target>", "newline": True})
+        return 2
+
+    action, target = sys.argv[1], sys.argv[2]
+    env = os.environ.copy()
+    env.setdefault("LANG", "zh_CN.UTF-8")
+
+    if action == "repair-dpkg":
+        emit({"type": "phase", "text": "正在修复中断的 dpkg 配置 (dpkg --configure -a)..."})
+        rc, log_text = run_cmd(["dpkg", "--configure", "-a"], env, use_status_fd=False)
+        if rc == 0:
+            emit({"type": "phase", "text": "正在检查并补全依赖 (apt-get install -f)..."})
+            rc, log_more = run_cmd(["apt-get", "install", "-f", "-y"], env, use_status_fd=True)
+            log_text += "\n" + log_more
+        emit_diagnostics(rc, log_text)
+        emit({"type": "exit", "code": rc})
+        return rc
+
+    if action in (
+        "install",
+        "reinstall",
+        "downgrade",
+        "update-install",
+        "update-reinstall",
+        "update-downgrade",
+    ):
+        if not target.startswith("/") or not os.path.isfile(target):
+            emit({"type": "log", "text": f"错误: 无效的 .deb 文件路径: {target}", "newline": True})
+            emit({"type": "exit", "code": 2})
+            return 2
+
+        if action.startswith("update-"):
+            emit({"type": "phase", "text": "正在更新软件源索引 (apt-get update)..."})
+            rc, log_text = run_cmd(["apt-get", "update"], env, use_status_fd=True)
+            if rc != 0:
+                emit_diagnostics(rc, log_text)
+                emit({"type": "exit", "code": rc})
+                return rc
+
+        emit({"type": "phase", "text": "正在安装软件包..."})
+        args = ["apt-get", "install", "-y"]
+        if action in ("reinstall", "update-reinstall"):
+            args.append("--reinstall")
+        elif action in ("downgrade", "update-downgrade"):
+            args.append("--allow-downgrades")
+        args.append(target)
+
+        rc, log_text = run_cmd(args, env, use_status_fd=True)
+        emit_diagnostics(rc, log_text)
+        emit({"type": "exit", "code": rc})
+        return rc
+
+    if action == "remove":
+        if not VALID_PKG_RE.match(target):
+            emit({"type": "log", "text": f"错误: 非法的软件包名称: {target}", "newline": True})
+            emit({"type": "exit", "code": 2})
+            return 2
+        emit({"type": "phase", "text": f"正在卸载 {target}..."})
+        rc, log_text = run_cmd(["apt-get", "remove", "-y", target], env, use_status_fd=True)
+        emit_diagnostics(rc, log_text)
+        emit({"type": "exit", "code": rc})
+        return rc
+
+    emit({"type": "log", "text": f"错误: 未知操作 {action}", "newline": True})
+    emit({"type": "exit", "code": 2})
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

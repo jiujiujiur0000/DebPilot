@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+build/
+dist/
+debian/.debhelper/
+debian/debpilot/
+debian/debpilot.debhelper.log
+debian/debpilot.substvars
+debian/files
+*.deb
+*.buildinfo
+*.changes
+apt-repo/

@@ -1,0 +1,19 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=DebPilot
+Name[zh]=DebPilot 安装器
+Name[zh_CN]=DebPilot 安装器
+GenericName=APT DEB Installer
+GenericName[zh_CN]=APT 本地软件包安装器
+Comment=Modern GTK4 GUI installer for local .deb packages powered by native apt
+Comment[zh]=基于原生 apt 的现代 GTK4 本地 .deb 软件包安装器
+Comment[zh_CN]=基于原生 apt 的现代 GTK4 本地 .deb 软件包安装器
+Exec=/usr/bin/debpilot %f
+Icon=debpilot
+Terminal=false
+StartupNotify=false
+MimeType=application/vnd.debian.binary-package;application/x-deb;
+Categories=Settings;PackageManager;
+Keywords=deb;apt;dpkg;package;installer;
+NoDisplay=false

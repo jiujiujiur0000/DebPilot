@@ -510,6 +510,24 @@ print "PERL_OK:$cap:$go_ret:$gval\n";
                 helper.emit_diagnostics(100, "Err:1 http://example.invalid 404  Not Found")
                 self.assertEqual(emitted[-1]["kind"], "stale_index")
 
+    def test_build_apt_repo_generates_index_html(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            deb_dir = tmp / "dist"
+            repo_dir = tmp / "apt-repo"
+            deb_dir.mkdir()
+            built = build_test_deb(deb_dir, package="debpilot", version="0.4.1-1")
+            subprocess.run(
+                ["bash", str(REPO_ROOT / "scripts" / "build-apt-repo.sh"), str(deb_dir), str(repo_dir)],
+                check=True,
+                capture_output=True,
+            )
+            self.assertTrue((repo_dir / "dists" / "stable" / "Release").is_file())
+            self.assertTrue((repo_dir / "dists" / "stable" / "main" / "binary-all" / "Packages").is_file())
+            idx = (repo_dir / "index.html").read_text(encoding="utf-8")
+            self.assertIn("DebPilot APT Repository", idx)
+            self.assertIn(built.name, idx)
+
 
 @unittest.skipUnless(
     bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")),
@@ -517,10 +535,11 @@ print "PERL_OK:$cap:$go_ret:$gval\n";
 )
 class TestDebPilotGUI(unittest.TestCase):
     def test_gui_dialogs_and_diagnostics(self) -> None:
-        from gi.repository import GLib
+        from gi.repository import Gio, GLib
 
         gui.set_language("C")
         app = gui.DebInstallerApp()
+        app.set_flags(app.get_flags() | Gio.ApplicationFlags.NON_UNIQUE)
         errors: list[BaseException] = []
 
         def checks() -> bool:
@@ -706,6 +725,8 @@ class TestDebPilotGUI(unittest.TestCase):
                             win._refresh_default_handler_prompt()
                             self.assertTrue(win.default_revealer.get_reveal_child())
                             self.assertTrue(win.set_default_action.get_enabled())
+                            self.assertTrue(win.menu_set_default_btn.get_visible())
+                            self.assertFalse(win.menu_default_badge.get_visible())
 
                         with (
                             mock.patch.object(gui, "set_as_default_deb_handler", return_value=True) as mock_set_def,
@@ -715,6 +736,8 @@ class TestDebPilotGUI(unittest.TestCase):
                         mock_set_def.assert_called_once()
                         self.assertFalse(win.default_revealer.get_reveal_child())
                         self.assertFalse(win.set_default_action.get_enabled())
+                        self.assertFalse(win.menu_set_default_btn.get_visible())
+                        self.assertTrue(win.menu_default_badge.get_visible())
 
                         with mock.patch.object(gui, "check_default_deb_handler", return_value=(True, False)):
                             win._refresh_default_handler_prompt()
@@ -722,14 +745,17 @@ class TestDebPilotGUI(unittest.TestCase):
                             win._on_dismiss_default_prompt(None)
                             self.assertTrue(skip_path.exists())
                             self.assertFalse(win.default_revealer.get_reveal_child())
-                            # Even after dismissing banner, menu action stays enabled so user can set default later
+                            # Even after dismissing banner, menu button stays visible so user can set default later
                             self.assertTrue(win.set_default_action.get_enabled())
+                            self.assertTrue(win.menu_set_default_btn.get_visible())
 
                             win._refresh_default_handler_prompt()
                             self.assertFalse(win.default_revealer.get_reveal_child())
 
-                        # Auto-update menu toggle persists and upgrades install action to update-install
-                        win.auto_update_action.change_state(GLib.Variant.new_boolean(True))
+                        # Auto-update menu switch syncs with action, persists, and upgrades install action
+                        win.auto_update_action.change_state(GLib.Variant.new_boolean(False))
+                        self.assertFalse(win.auto_update_switch.get_active())
+                        win.auto_update_switch.set_active(True)
                         self.assertTrue(win.auto_update_before_install)
                         self.assertTrue(gui.load_settings().get("auto_update_before_install"))
 
@@ -752,6 +778,7 @@ class TestDebPilotGUI(unittest.TestCase):
                         with mock.patch.object(win, "_confirm_and_run_install", side_effect=lambda a: actions_ran.append(a)):
                             win._on_primary_clicked(None)
                             win.auto_update_action.change_state(GLib.Variant.new_boolean(False))
+                            self.assertFalse(win.auto_update_switch.get_active())
                             win._on_primary_clicked(None)
                         self.assertEqual(actions_ran, ["update-install", "install"])
 

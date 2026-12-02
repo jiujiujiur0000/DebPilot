@@ -82,6 +82,61 @@ PY
         gpg --batch --yes --export "$GPG_KEY" > debpilot.gpg
         gpg --batch --yes --armor --export "$GPG_KEY" > debpilot.asc
     fi
+
+    python3 - <<'PY'
+import glob
+import html
+import os
+
+debs = sorted(glob.glob("pool/main/*.deb"))
+deb_items = "\n".join(
+    f'      <li><a href="{html.escape(p)}">{html.escape(os.path.basename(p))}</a></li>'
+    for p in debs
+)
+gpg_link = '<li><a href="debpilot.gpg">debpilot.gpg</a> (<a href="debpilot.asc">ASCII armor</a>)</li>' if os.path.exists("debpilot.gpg") else ""
+
+page = f"""<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DebPilot APT Repository</title>
+  <style>
+    :root {{ color-scheme: light dark; font-family: system-ui, -apple-system, sans-serif; }}
+    body {{ max-width: 760px; margin: 3rem auto; padding: 0 1.25rem; line-height: 1.6; }}
+    pre {{ padding: 1rem; border-radius: 10px; overflow-x: auto; background: rgba(127, 127, 127, 0.12); }}
+    a {{ color: #3584e4; text-decoration: none; }}
+    a:hover {{ text-decoration: underline; }}
+  </style>
+</head>
+<body>
+  <h1>DebPilot APT Repository</h1>
+  <p>Static APT repository for <a href="https://github.com/jiujiujiur0000/DebPilot">DebPilot</a>, a GTK 4 / Libadwaita GUI installer for local <code>.deb</code> packages.</p>
+  <h2>Install via APT</h2>
+  <pre><code>sudo install -d -m 0755 /etc/apt/keyrings
+curl -fsSL https://jiujiujiur0000.github.io/DebPilot/debpilot.gpg | sudo tee /etc/apt/keyrings/debpilot.gpg &gt;/dev/null
+echo "Types: deb
+URIs: https://jiujiujiur0000.github.io/DebPilot
+Suites: stable
+Components: main
+Architectures: all
+Signed-By: /etc/apt/keyrings/debpilot.gpg" | sudo tee /etc/apt/sources.list.d/debpilot.sources &gt;/dev/null
+
+sudo apt update &amp;&amp; sudo apt install debpilot</code></pre>
+  <h2>Packages &amp; Metadata</h2>
+  <ul>
+{deb_items}
+      {gpg_link}
+      <li><a href="dists/stable/Release">dists/stable/Release</a></li>
+      <li><a href="dists/stable/main/binary-all/Packages">dists/stable/main/binary-all/Packages</a></li>
+  </ul>
+</body>
+</html>
+"""
+
+with open("index.html", "w", encoding="utf-8") as fh:
+    fh.write(page)
+PY
 )
 
 echo "静态 APT 仓库已生成到: $OUT_DIR"

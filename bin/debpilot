@@ -40,7 +40,7 @@ except (ImportError, ValueError):
     GioUnix = None
 
 
-APP_VERSION = "0.4.0"
+APP_VERSION = "0.4.1"
 APP_ID = "dev.debpilot.DebPilot"
 DESKTOP_ID = f"{APP_ID}.desktop"
 DEB_MIME_TYPES = ("application/vnd.debian.binary-package", "application/x-deb")
@@ -918,6 +918,107 @@ class DebInstallerWindow(Adw.ApplicationWindow):
         else:
             self.stack.set_visible_child_name("empty")
 
+    def _build_menu_popover(self) -> Gtk.Popover:
+        popover = Gtk.Popover()
+        container = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL,
+            spacing=4,
+            margin_top=8,
+            margin_bottom=8,
+            margin_start=8,
+            margin_end=8,
+            width_request=300,
+        )
+
+        # Row 1: Refresh APT sources toggle with real Gtk.Switch
+        refresh_row = Gtk.Box(
+            orientation=Gtk.Orientation.HORIZONTAL,
+            spacing=16,
+            margin_top=6,
+            margin_bottom=6,
+            margin_start=12,
+            margin_end=12,
+        )
+        refresh_text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True, valign=Gtk.Align.CENTER)
+        refresh_title = Gtk.Label(label=_("Refresh APT sources"), xalign=0)
+        refresh_title.add_css_class("heading")
+        refresh_sub = Gtk.Label(label=_("Run apt update before installing"), xalign=0)
+        refresh_sub.add_css_class("dim-label")
+        refresh_sub.add_css_class("caption")
+        refresh_text.append(refresh_title)
+        refresh_text.append(refresh_sub)
+
+        self.auto_update_switch = Gtk.Switch(
+            active=self.auto_update_before_install,
+            valign=Gtk.Align.CENTER,
+        )
+        self.auto_update_switch.connect("notify::active", self._on_auto_update_switch_toggled)
+        refresh_row.append(refresh_text)
+        refresh_row.append(self.auto_update_switch)
+        container.append(refresh_row)
+
+        container.append(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL, margin_top=4, margin_bottom=4, margin_start=6, margin_end=6))
+
+        # Row 2: Default .deb handler status + action button
+        default_row = Gtk.Box(
+            orientation=Gtk.Orientation.HORIZONTAL,
+            spacing=12,
+            margin_top=6,
+            margin_bottom=6,
+            margin_start=12,
+            margin_end=12,
+        )
+        default_text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True, valign=Gtk.Align.CENTER)
+        default_title = Gtk.Label(label=_("Default .deb handler"), xalign=0)
+        default_title.add_css_class("heading")
+        self.menu_default_subtitle = Gtk.Label(xalign=0)
+        self.menu_default_subtitle.add_css_class("dim-label")
+        self.menu_default_subtitle.add_css_class("caption")
+        default_text.append(default_title)
+        default_text.append(self.menu_default_subtitle)
+
+        self.menu_default_badge = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4, valign=Gtk.Align.CENTER)
+        badge_icon = Gtk.Image.new_from_icon_name("emblem-ok-symbolic")
+        badge_icon.add_css_class("success")
+        self.menu_default_badge_label = Gtk.Label(label=_("Active"))
+        self.menu_default_badge_label.add_css_class("success")
+        self.menu_default_badge_label.add_css_class("caption")
+        self.menu_default_badge_label.add_css_class("heading")
+        self.menu_default_badge.append(badge_icon)
+        self.menu_default_badge.append(self.menu_default_badge_label)
+
+        self.menu_set_default_btn = Gtk.Button(label=_("Set Default"), valign=Gtk.Align.CENTER)
+        self.menu_set_default_btn.add_css_class("suggested-action")
+        self.menu_set_default_btn.add_css_class("pill")
+        self.menu_set_default_btn.connect("clicked", self._on_menu_set_default_clicked)
+
+        self.menu_unavail_label = Gtk.Label(label=_("Not registered"), valign=Gtk.Align.CENTER)
+        self.menu_unavail_label.add_css_class("dim-label")
+        self.menu_unavail_label.add_css_class("caption")
+
+        default_row.append(default_text)
+        default_row.append(self.menu_default_badge)
+        default_row.append(self.menu_set_default_btn)
+        default_row.append(self.menu_unavail_label)
+        container.append(default_row)
+
+        container.append(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL, margin_top=4, margin_bottom=4, margin_start=6, margin_end=6))
+
+        # Row 3: About DebPilot full-width flat button
+        about_btn = Gtk.Button()
+        about_btn.add_css_class("flat")
+        about_inner = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8, margin_top=2, margin_bottom=2)
+        about_inner.append(Gtk.Label(label=_("About DebPilot"), xalign=0, hexpand=True))
+        about_icon = Gtk.Image.new_from_icon_name("help-about-symbolic")
+        about_icon.add_css_class("dim-label")
+        about_inner.append(about_icon)
+        about_btn.set_child(about_inner)
+        about_btn.connect("clicked", self._on_menu_about_clicked)
+        container.append(about_btn)
+
+        popover.set_child(container)
+        return popover
+
     def _build_ui(self) -> None:
         self.toast_overlay = Adw.ToastOverlay()
         toolbar_view = Adw.ToolbarView()
@@ -927,19 +1028,10 @@ class DebInstallerWindow(Adw.ApplicationWindow):
         open_btn.connect("clicked", self._on_open_clicked)
         header.pack_start(open_btn)
 
-        menu = Gio.Menu()
-        opts_section = Gio.Menu()
-        opts_section.append(_("Refresh apt sources before install (apt update)"), "win.auto-update-before-install")
-        opts_section.append(_("Set as default .deb handler"), "win.set-default-handler")
-        menu.append_section(None, opts_section)
-
-        about_section = Gio.Menu()
-        about_section.append(_("About DebPilot"), "win.about")
-        menu.append_section(None, about_section)
-
+        self.menu_popover = self._build_menu_popover()
         self.menu_btn = Gtk.MenuButton(
             icon_name="open-menu-symbolic",
-            menu_model=menu,
+            popover=self.menu_popover,
             tooltip_text=_("Menu"),
         )
         header.pack_end(self.menu_btn)
@@ -1449,13 +1541,28 @@ class DebInstallerWindow(Adw.ApplicationWindow):
         about_action.connect("activate", self._on_about_activated)
         self.add_action(about_action)
 
+    def _on_auto_update_switch_toggled(self, switch: Gtk.Switch, _pspec) -> None:
+        active = bool(switch.get_active())
+        if active != self.auto_update_before_install:
+            self.auto_update_action.change_state(GLib.Variant.new_boolean(active))
+
     def _on_auto_update_changed(self, action: Gio.SimpleAction, value: GLib.Variant) -> None:
         enabled = bool(value.get_boolean())
         action.set_state(value)
         self.auto_update_before_install = enabled
+        if hasattr(self, "auto_update_switch") and self.auto_update_switch.get_active() != enabled:
+            self.auto_update_switch.set_active(enabled)
         settings = load_settings()
         settings["auto_update_before_install"] = enabled
         save_settings(settings)
+
+    def _on_menu_set_default_clicked(self, _btn: Gtk.Button) -> None:
+        self.menu_popover.popdown()
+        self._on_set_default_clicked(None)
+
+    def _on_menu_about_clicked(self, _btn: Gtk.Button) -> None:
+        self.menu_popover.popdown()
+        self._on_about_activated(None, None)
 
     def _build_about_dialog(self) -> Adw.AboutDialog:
         about_icon = "debpilot" if self._has_theme_icon("debpilot") else "application-vnd.debian.binary-package"
@@ -1470,12 +1577,27 @@ class DebInstallerWindow(Adw.ApplicationWindow):
             comments=esc(_("Modern GTK4/Libadwaita GUI installer for local .deb packages powered by native apt & dpkg.")),
         )
 
-    def _on_about_activated(self, _action: Gio.SimpleAction, _param) -> None:
+    def _on_about_activated(self, _action: Gio.SimpleAction | None, _param) -> None:
         self._build_about_dialog().present(self)
 
     def _refresh_default_handler_prompt(self) -> None:
         registered, is_default = check_default_deb_handler()
         self.set_default_action.set_enabled(registered and not is_default)
+        if registered and is_default:
+            self.menu_default_subtitle.set_text(_("DebPilot opens .deb files"))
+            self.menu_default_badge.set_visible(True)
+            self.menu_set_default_btn.set_visible(False)
+            self.menu_unavail_label.set_visible(False)
+        elif registered:
+            self.menu_default_subtitle.set_text(_("Not currently the default app"))
+            self.menu_default_badge.set_visible(False)
+            self.menu_set_default_btn.set_visible(True)
+            self.menu_unavail_label.set_visible(False)
+        else:
+            self.menu_default_subtitle.set_text(_("Desktop entry not installed"))
+            self.menu_default_badge.set_visible(False)
+            self.menu_set_default_btn.set_visible(False)
+            self.menu_unavail_label.set_visible(True)
         should_show = registered and (not is_default) and (not _default_prompt_skip_path().exists())
         self.default_revealer.set_reveal_child(should_show)
 

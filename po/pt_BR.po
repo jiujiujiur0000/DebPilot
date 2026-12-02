@@ -16,7 +16,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
 
-#: bin/debpilot:186 bin/debpilot:626 bin/debpilot:627 bin/debpilot:1336
+#: bin/debpilot:186 bin/debpilot:626 bin/debpilot:627 bin/debpilot:1430
 #: bin/debpilot-cli:75
 msgid "Unknown"
 msgstr "Desconhecido"
@@ -62,43 +62,59 @@ msgstr "Sim / Aceitar"
 msgid "No / Decline"
 msgstr "Não / Recusar"
 
-#: bin/debpilot:926
-msgid "Open another .deb file"
-msgstr "Abrir outro arquivo .deb"
+#: bin/debpilot:943
+msgid "Refresh APT sources"
+msgstr "Atualizar fontes APT"
 
-#: bin/debpilot:932
-msgid "Refresh apt sources before install (apt update)"
-msgstr "Atualizar fontes apt antes de instalar (apt update)"
+#: bin/debpilot:945
+msgid "Run apt update before installing"
+msgstr "Executar apt update antes de instalar"
 
-#: bin/debpilot:933
-msgid "Set as default .deb handler"
-msgstr "Definir como aplicativo padrão para .deb"
+#: bin/debpilot:972
+msgid "Default .deb handler"
+msgstr "Aplicativo padrão para .deb"
 
-#: bin/debpilot:937
+#: bin/debpilot:983
+msgid "Active"
+msgstr "Ativo"
+
+#: bin/debpilot:990
+msgid "Set Default"
+msgstr "Definir"
+
+#: bin/debpilot:995
+msgid "Not registered"
+msgstr "Não registrado"
+
+#: bin/debpilot:1011
 msgid "About DebPilot"
 msgstr "Sobre o DebPilot"
 
-#: bin/debpilot:943
+#: bin/debpilot:1027
+msgid "Open another .deb file"
+msgstr "Abrir outro arquivo .deb"
+
+#: bin/debpilot:1035
 msgid "Menu"
 msgstr "Menu"
 
-#: bin/debpilot:966
+#: bin/debpilot:1058
 msgid "DebPilot is not currently the default handler for .deb files"
 msgstr "O DebPilot não é atualmente o aplicativo padrão para arquivos .deb"
 
-#: bin/debpilot:974
+#: bin/debpilot:1066
 msgid "Set as Default"
 msgstr "Definir padrão"
 
-#: bin/debpilot:981
+#: bin/debpilot:1073
 msgid "Do not ask again"
 msgstr "Não perguntar novamente"
 
-#: bin/debpilot:1001
+#: bin/debpilot:1093
 msgid "DebPilot · APT Installer"
 msgstr "DebPilot · Instalador APT"
 
-#: bin/debpilot:1003
+#: bin/debpilot:1096
 msgid ""
 "Choose a .deb package or drag and drop it into this window.\n"
 "Powered directly by native apt with dependency analysis, debconf dialogs, "
@@ -107,237 +123,237 @@ msgstr ""
 "Escolha um pacote .deb ou arraste-o para esta janela.\n"
 "Usa diretamente o apt nativo com análise de dependências, diálogos debconf e reparo em um clique."
 
-#: bin/debpilot:1007
+#: bin/debpilot:1101
 msgid "Choose .deb File…"
 msgstr "Escolher arquivo .deb…"
 
-#: bin/debpilot:1017
+#: bin/debpilot:1111
 msgid "Unable to Read Package"
 msgstr "Não foi possível ler o pacote"
 
-#: bin/debpilot:1020
+#: bin/debpilot:1114
 msgid "Open Another File…"
 msgstr "Abrir outro arquivo…"
 
-#: bin/debpilot:1058 bin/debpilot:1350
+#: bin/debpilot:1152 bin/debpilot:1444
 msgid "Install"
 msgstr "Instalar"
 
-#: bin/debpilot:1064 bin/debpilot:1354
+#: bin/debpilot:1158 bin/debpilot:1448
 msgid "Uninstall"
 msgstr "Desinstalar"
 
-#: bin/debpilot:1083
+#: bin/debpilot:1177
 msgid "Package Information"
 msgstr "Informações do pacote"
 
-#: bin/debpilot:1084 bin/debpilot-cli:97
+#: bin/debpilot:1178 bin/debpilot-cli:97
 msgid "Version"
 msgstr "Versão"
 
-#: bin/debpilot:1085 bin/debpilot-cli:98
+#: bin/debpilot:1179 bin/debpilot-cli:98
 msgid "Architecture"
 msgstr "Arquitetura"
 
-#: bin/debpilot:1086
+#: bin/debpilot:1180
 msgid "Size"
 msgstr "Tamanho"
 
-#: bin/debpilot:1087
+#: bin/debpilot:1181
 msgid "Maintainer"
 msgstr "Mantenedor"
 
-#: bin/debpilot:1088
+#: bin/debpilot:1182
 msgid "Package Path"
 msgstr "Caminho do pacote"
 
-#: bin/debpilot:1094
+#: bin/debpilot:1188
 msgid "APT Dependency Analysis"
 msgstr "Análise de dependências APT"
 
-#: bin/debpilot:1096 bin/debpilot:1295
+#: bin/debpilot:1190 bin/debpilot:1389
 msgid "Analyzing dependencies…"
 msgstr "Analisando dependências…"
 
-#: bin/debpilot:1097 bin/debpilot:1296
+#: bin/debpilot:1191 bin/debpilot:1390
 msgid "Checking with apt-get --simulate"
 msgstr "Verificando com apt-get --simulate"
 
-#: bin/debpilot:1114
+#: bin/debpilot:1208
 msgid "Details"
 msgstr "Detalhes"
 
-#: bin/debpilot:1131
+#: bin/debpilot:1225
 msgid "Execution Log & Terminal Input"
 msgstr "Registro de execução e entrada de terminal"
 
-#: bin/debpilot:1133
+#: bin/debpilot:1227
 msgid "APT Output Details"
 msgstr "Detalhes de saída APT"
 
-#: bin/debpilot:1134
+#: bin/debpilot:1228
 msgid "Expand to view full output and interactive prompt bar"
 msgstr "Expanda para ver a saída completa e a barra interativa"
 
-#: bin/debpilot:1158
+#: bin/debpilot:1252
 msgid "Send input to background terminal (e.g. y / n / option), press Enter…"
 msgstr "Enviar entrada ao terminal em segundo plano (ex.: y / n / opção), pressione Enter…"
 
-#: bin/debpilot:1164
+#: bin/debpilot:1258
 msgid "Enter"
 msgstr "Enter"
 
-#: bin/debpilot:1169
+#: bin/debpilot:1263
 msgid "Send"
 msgstr "Enviar"
 
-#: bin/debpilot:1207
+#: bin/debpilot:1301
 msgid "An operation is in progress, please wait"
 msgstr "Uma operação está em andamento, aguarde"
 
-#: bin/debpilot:1213
+#: bin/debpilot:1307
 msgid "Please drop a .deb package file"
 msgstr "Solte um arquivo de pacote .deb"
 
-#: bin/debpilot:1219
+#: bin/debpilot:1313
 msgid "Choose .deb Package"
 msgstr "Escolher pacote .deb"
 
-#: bin/debpilot:1221
+#: bin/debpilot:1315
 msgid "Debian Packages (*.deb)"
 msgstr "Pacotes Debian (*.deb)"
 
-#: bin/debpilot:1245
+#: bin/debpilot:1339
 #, python-brace-format
 msgid "Extracted package icon: /{path}"
 msgstr "Ícone extraído do pacote: /{path}"
 
-#: bin/debpilot:1247
+#: bin/debpilot:1341
 msgid "Extracted application icon from package"
 msgstr "Ícone do aplicativo extraído do pacote"
 
-#: bin/debpilot:1255
+#: bin/debpilot:1349
 #, python-brace-format
 msgid "Theme icon: {name}"
 msgstr "Ícone do tema: {name}"
 
-#: bin/debpilot:1270
+#: bin/debpilot:1364
 msgid "No standalone application icon found; showing default package icon"
 msgstr "Nenhum ícone próprio encontrado; exibindo ícone padrão do pacote"
 
-#: bin/debpilot:1277
+#: bin/debpilot:1371
 msgid "Not run yet"
 msgstr "Ainda não executado"
 
-#: bin/debpilot:1298
+#: bin/debpilot:1392
 msgid "Analyzing…"
 msgstr "Analisando…"
 
-#: bin/debpilot:1323
+#: bin/debpilot:1417
 msgid "New Install"
 msgstr "Nova instalação"
 
-#: bin/debpilot:1325
+#: bin/debpilot:1419
 #, python-brace-format
 msgid "Upgrade ({installed} → {version})"
 msgstr "Atualizar ({installed} → {version})"
 
-#: bin/debpilot:1328
+#: bin/debpilot:1422
 msgid "Same Version Installed"
 msgstr "Mesma versão instalada"
 
-#: bin/debpilot:1330
+#: bin/debpilot:1424
 #, python-brace-format
 msgid "Downgrade ({installed} → {version})"
 msgstr "Reverter versão ({installed} → {version})"
 
-#: bin/debpilot:1333
+#: bin/debpilot:1427
 #, python-brace-format
 msgid "Broken / Partial ({status})"
 msgstr "Quebrado / Parcial ({status})"
 
-#: bin/debpilot:1334
+#: bin/debpilot:1428
 msgid "Removed (Residual Config)"
 msgstr "Removido (configuração residual)"
 
-#: bin/debpilot:1343 bin/debpilot:1348
+#: bin/debpilot:1437 bin/debpilot:1442
 msgid "Install Package"
 msgstr "Instalar pacote"
 
-#: bin/debpilot:1344
+#: bin/debpilot:1438
 msgid "Upgrade Package"
 msgstr "Atualizar pacote"
 
-#: bin/debpilot:1345
+#: bin/debpilot:1439
 msgid "Reinstall Package"
 msgstr "Reinstalar pacote"
 
-#: bin/debpilot:1346
+#: bin/debpilot:1440
 msgid "Downgrade Package"
 msgstr "Reverter pacote"
 
-#: bin/debpilot:1347
+#: bin/debpilot:1441
 msgid "Repair & Install"
 msgstr "Reparar e instalar"
 
-#: bin/debpilot:1354 bin/debpilot:1574
+#: bin/debpilot:1448 bin/debpilot:1698
 msgid "Purge Config"
 msgstr "Limpar config."
 
-#: bin/debpilot:1360
+#: bin/debpilot:1454
 #, python-brace-format
 msgid "{version} (residual config from {installed})"
 msgstr "{version} (configuração residual de {installed})"
 
-#: bin/debpilot:1364
+#: bin/debpilot:1458
 #, python-brace-format
 msgid "{version} (residual config files present)"
 msgstr "{version} (há arquivos de configuração residuais)"
 
-#: bin/debpilot:1367
+#: bin/debpilot:1461
 #, python-brace-format
 msgid "{version} (installed: {installed})"
 msgstr "{version} (instalado: {installed})"
 
-#: bin/debpilot:1375
+#: bin/debpilot:1469
 #, python-brace-format
 msgid "Package {file_size}  /  Installed {inst_size}"
 msgstr "Pacote {file_size}  /  Instalado {inst_size}"
 
-#: bin/debpilot:1391
+#: bin/debpilot:1485
 msgid "Dependency simulation failed"
 msgstr "Falha na simulação de dependências"
 
-#: bin/debpilot:1392
+#: bin/debpilot:1486
 msgid "Expand for details, or try refreshing apt sources"
 msgstr "Expanda para ver detalhes ou tente atualizar as fontes apt"
 
-#: bin/debpilot:1393
+#: bin/debpilot:1487
 msgid "Unknown simulation error"
 msgstr "Erro desconhecido na simulação"
 
-#: bin/debpilot:1397
+#: bin/debpilot:1491
 msgid "Previous dpkg run was interrupted and must be repaired first"
 msgstr "Uma execução anterior do dpkg foi interrompida e precisa ser reparada primeiro"
 
-#: bin/debpilot:1398 bin/debpilot:1808
+#: bin/debpilot:1492 bin/debpilot:1932
 msgid "Repair dpkg"
 msgstr "Reparar dpkg"
 
-#: bin/debpilot:1403
+#: bin/debpilot:1497
 msgid "Dependency resolution failed; package index may be outdated"
 msgstr "Falha ao resolver dependências; o índice de pacotes pode estar desatualizado"
 
-#: bin/debpilot:1404
+#: bin/debpilot:1498
 msgid "Update & Install"
 msgstr "Atualizar e instalar"
 
-#: bin/debpilot:1412
+#: bin/debpilot:1506
 #, python-brace-format
 msgid "{count} new dependencies"
 msgstr "{count} novas dependências"
 
-#: bin/debpilot:1413
+#: bin/debpilot:1507
 msgid ""
 "Packages to be installed:\n"
 "  "
@@ -345,12 +361,12 @@ msgstr ""
 "Pacotes a serem instalados:\n"
 "  "
 
-#: bin/debpilot:1415
+#: bin/debpilot:1509
 #, python-brace-format
 msgid "{count} packages to upgrade"
 msgstr "{count} pacotes para atualizar"
 
-#: bin/debpilot:1416
+#: bin/debpilot:1510
 msgid ""
 "Packages to be upgraded:\n"
 "  "
@@ -358,12 +374,12 @@ msgstr ""
 "Pacotes a serem atualizados:\n"
 "  "
 
-#: bin/debpilot:1418
+#: bin/debpilot:1512
 #, python-brace-format
 msgid "{count} conflicting packages to remove"
 msgstr "{count} pacotes conflitantes a remover"
 
-#: bin/debpilot:1419
+#: bin/debpilot:1513
 msgid ""
 "⚠ Conflicting packages to be removed:\n"
 "  "
@@ -371,49 +387,61 @@ msgstr ""
 "⚠ Pacotes conflitantes que serão removidos:\n"
 "  "
 
-#: bin/debpilot:1422
+#: bin/debpilot:1516
 msgid "All dependencies satisfied"
 msgstr "Todas as dependências satisfeitas"
 
-#: bin/debpilot:1423
+#: bin/debpilot:1517
 msgid "No additional packages required"
 msgstr "Nenhum pacote adicional necessário"
 
-#: bin/debpilot:1425
+#: bin/debpilot:1519
 #, python-brace-format
 msgid "Declared dependencies: {deps}"
 msgstr "Dependências declaradas: {deps}"
 
-#: bin/debpilot:1425
+#: bin/debpilot:1519
 msgid "None"
 msgstr "Nenhuma"
 
-#: bin/debpilot:1429
+#: bin/debpilot:1523
 msgid "Click to expand dependency list"
 msgstr "Clique para expandir a lista de dependências"
 
-#: bin/debpilot:1468
+#: bin/debpilot:1577
 msgid ""
 "Modern GTK4/Libadwaita GUI installer for local .deb packages powered by "
 "native apt & dpkg."
 msgstr "Instalador gráfico moderno GTK4/Libadwaita para pacotes .deb locais usando apt e dpkg nativos."
 
-#: bin/debpilot:1483
+#: bin/debpilot:1587
+msgid "DebPilot opens .deb files"
+msgstr "DebPilot abre arquivos .deb"
+
+#: bin/debpilot:1592
+msgid "Not currently the default app"
+msgstr "Não é o aplicativo padrão atual"
+
+#: bin/debpilot:1597
+msgid "Desktop entry not installed"
+msgstr "Entrada de área de trabalho não instalada"
+
+#: bin/debpilot:1607
 msgid "DebPilot set as default handler for .deb files"
 msgstr "DebPilot definido como aplicativo padrão para .deb"
 
-#: bin/debpilot:1485
+#: bin/debpilot:1609
 msgid "Failed to set default handler; please set it via file manager"
 msgstr "Falha ao definir padrão; configure pelo gerenciador de arquivos"
 
-#: bin/debpilot:1523
+#: bin/debpilot:1647
 #, python-brace-format
 msgid ""
 "{pkg} {installed} is currently installed. Continuing will downgrade it to "
 "{version}."
 msgstr "{pkg} {installed} está instalado no momento. Continuar fará o downgrade para {version}."
 
-#: bin/debpilot:1531
+#: bin/debpilot:1655
 msgid ""
 "Due to dependency conflicts, the following packages will be removed:\n"
 "• "
@@ -421,91 +449,91 @@ msgstr ""
 "Devido a conflitos de dependências, os seguintes pacotes serão removidos:\n"
 "• "
 
-#: bin/debpilot:1540
+#: bin/debpilot:1664
 msgid "Continue Installation?"
 msgstr "Continuar instalação?"
 
-#: bin/debpilot:1543 bin/debpilot:1573 bin/debpilot:1594
+#: bin/debpilot:1667 bin/debpilot:1697 bin/debpilot:1718
 msgid "Cancel"
 msgstr "Cancelar"
 
-#: bin/debpilot:1544
+#: bin/debpilot:1668
 msgid "Continue"
 msgstr "Continuar"
 
-#: bin/debpilot:1570
+#: bin/debpilot:1694
 #, python-brace-format
 msgid "Purge residual config for {pkg}?"
 msgstr "Limpar configuração residual de {pkg}?"
 
-#: bin/debpilot:1571
+#: bin/debpilot:1695
 msgid ""
 "This package is removed but still has configuration files. apt-get purge "
 "will remove them completely."
 msgstr "Este pacote foi removido, mas ainda tem arquivos de configuração. apt-get purge os removerá por completo."
 
-#: bin/debpilot:1582
+#: bin/debpilot:1706
 #, python-brace-format
 msgid "Uninstall {pkg}?"
 msgstr "Desinstalar {pkg}?"
 
-#: bin/debpilot:1583
+#: bin/debpilot:1707
 msgid ""
 "By default, apt-get remove uninstalls the package while keeping "
 "configuration files. Enable Purge below to delete configuration files as "
 "well."
 msgstr "Por padrão, apt-get remove mantém os arquivos de configuração. Ative a limpeza abaixo para removê-los."
 
-#: bin/debpilot:1588
+#: bin/debpilot:1712
 msgid "Purge configuration files"
 msgstr "Limpar arquivos de configuração (Purge)"
 
-#: bin/debpilot:1589
+#: bin/debpilot:1713
 msgid "Run apt-get purge to remove /etc/ configuration files and state data"
 msgstr "Executar apt-get purge para remover configurações em /etc/ e dados de estado"
 
-#: bin/debpilot:1595 bin/debpilot:1601
+#: bin/debpilot:1719 bin/debpilot:1725
 msgid "Uninstall Only"
 msgstr "Apenas desinstalar"
 
-#: bin/debpilot:1601
+#: bin/debpilot:1725
 msgid "Purge Completely"
 msgstr "Limpar completamente"
 
-#: bin/debpilot:1633
+#: bin/debpilot:1757
 msgid "Waiting for administrator authorization…"
 msgstr "Aguardando autorização do administrador…"
 
-#: bin/debpilot:1635
+#: bin/debpilot:1759
 msgid "Running…"
 msgstr "Executando…"
 
-#: bin/debpilot:1690
+#: bin/debpilot:1814
 #, python-brace-format
 msgid "Failed to start privileged helper: {err}"
 msgstr "Falha ao iniciar auxiliar privilegiado: {err}"
 
-#: bin/debpilot:1718
+#: bin/debpilot:1842
 msgid "(Configuration file conflict detected; inspect log or choose an action)"
 msgstr "(Conflito de arquivo de configuração detectado; verifique o registro ou escolha uma ação)"
 
-#: bin/debpilot:1722
+#: bin/debpilot:1846
 msgid "Terminal prompt waiting for input — enter response in the log bar below"
 msgstr "O terminal aguarda entrada — responda na barra de registro abaixo"
 
-#: bin/debpilot:1738
+#: bin/debpilot:1862
 msgid "Waiting for package configuration…"
 msgstr "Aguardando configuração do pacote…"
 
-#: bin/debpilot:1742
+#: bin/debpilot:1866
 msgid "Continuing installation…"
 msgstr "Continuando instalação…"
 
-#: bin/debpilot:1753
+#: bin/debpilot:1877
 msgid "Configuration File Conflict"
 msgstr "Conflito de arquivo de configuração"
 
-#: bin/debpilot:1755
+#: bin/debpilot:1879
 #, python-brace-format
 msgid ""
 "The configuration file {path} has been modified locally and differs from the "
@@ -518,94 +546,94 @@ msgstr ""
 "\n"
 "Recomenda-se manter seu arquivo local ou visualizar as diferenças."
 
-#: bin/debpilot:1759
+#: bin/debpilot:1883
 msgid "Keep Local (N)"
 msgstr "Manter local (N)"
 
-#: bin/debpilot:1760
+#: bin/debpilot:1884
 msgid "View Diff (D)"
 msgstr "Ver diff (D)"
 
-#: bin/debpilot:1761
+#: bin/debpilot:1885
 msgid "Use Package Version (Y)"
 msgstr "Usar versão do pacote (Y)"
 
-#: bin/debpilot:1795
+#: bin/debpilot:1919
 #, python-brace-format
 msgid "Downloading: {msg}"
 msgstr "Baixando: {msg}"
 
-#: bin/debpilot:1801
+#: bin/debpilot:1925
 #, python-brace-format
 msgid "[dpkg error] {msg}"
 msgstr "[erro dpkg] {msg}"
 
-#: bin/debpilot:1807
+#: bin/debpilot:1931
 msgid ""
 "Previous dpkg installation was interrupted; repair is required before "
 "continuing"
 msgstr "A instalação anterior do dpkg foi interrompida; é necessário reparar antes de continuar"
 
-#: bin/debpilot:1816
+#: bin/debpilot:1940
 #, python-brace-format
 msgid "APT/dpkg lock is held by {holders}"
 msgstr "O bloqueio APT/dpkg está em uso por {holders}"
 
-#: bin/debpilot:1817 bin/debpilot:1823
+#: bin/debpilot:1941 bin/debpilot:1947
 msgid "Retry"
 msgstr "Tentar novamente"
 
-#: bin/debpilot:1822
+#: bin/debpilot:1946
 msgid "APT/dpkg lock is held by another process; please wait and retry"
 msgstr "O bloqueio APT/dpkg está em uso por outro processo; aguarde e tente novamente"
 
-#: bin/debpilot:1829
+#: bin/debpilot:1953
 msgid "Package index may be outdated; refresh sources and retry"
 msgstr "O índice de pacotes pode estar desatualizado; atualize as fontes e tente novamente"
 
-#: bin/debpilot:1830 bin/debpilot:1856
+#: bin/debpilot:1954 bin/debpilot:1980
 msgid "Update & Retry"
 msgstr "Atualizar e tentar novamente"
 
-#: bin/debpilot:1838
+#: bin/debpilot:1962
 msgid "✅ Completed"
 msgstr "✅ Concluído"
 
-#: bin/debpilot:1839
+#: bin/debpilot:1963
 msgid "Finished (click to view log)"
 msgstr "Finalizado (clique para ver o registro)"
 
-#: bin/debpilot:1840
+#: bin/debpilot:1964
 msgid "Operation completed successfully"
 msgstr "Operação concluída com sucesso"
 
-#: bin/debpilot:1843
+#: bin/debpilot:1967
 msgid "Authorization cancelled"
 msgstr "Autorização cancelada"
 
-#: bin/debpilot:1844
+#: bin/debpilot:1968
 msgid "Administrator authorization cancelled"
 msgstr "Autorização do administrador cancelada"
 
-#: bin/debpilot:1846
+#: bin/debpilot:1970
 #, python-brace-format
 msgid "❌ Failed (exit code: {code})"
 msgstr "❌ Falha (código de saída: {code})"
 
-#: bin/debpilot:1847
+#: bin/debpilot:1971
 msgid "Error occurred; click to view details"
 msgstr "Ocorreu um erro; clique para ver detalhes"
 
-#: bin/debpilot:1855
+#: bin/debpilot:1979
 msgid "Installation failed; try refreshing apt sources and retrying"
 msgstr "Falha na instalação; tente atualizar as fontes apt e tentar novamente"
 
-#: bin/debpilot:1859
+#: bin/debpilot:1983
 #, python-brace-format
 msgid "Operation failed (exit code: {code})"
 msgstr "A operação falhou (código de saída: {code})"
 
-#: bin/debpilot:1882
+#: bin/debpilot:2006
 msgid ""
 "An apt operation is still running; please wait so package state stays "
 "consistent"

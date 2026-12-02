@@ -76,9 +76,9 @@ xdg-mime default dev.debpilot.DebPilot.desktop application/vnd.debian.binary-pac
 之后用户只需执行即可通过 `apt` 安装和接收更新：
 
 ```bash
-curl -fsSL https://<username>.github.io/<repo>/debpilot.gpg | sudo tee /etc/apt/keyrings/debpilot.gpg >/dev/null
+curl -fsSL https://jiujiujiur0000.github.io/DebPilot/debpilot.gpg | sudo tee /etc/apt/keyrings/debpilot.gpg >/dev/null
 echo "Types: deb
-URIs: https://<username>.github.io/<repo>
+URIs: https://jiujiujiur0000.github.io/DebPilot
 Suites: stable
 Components: main
 Signed-By: /etc/apt/keyrings/debpilot.gpg" | sudo tee /etc/apt/sources.list.d/debpilot.sources >/dev/null

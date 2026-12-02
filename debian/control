@@ -5,7 +5,7 @@ Maintainer: ren_pingjing <1458858779@qq.com>
 Build-Depends: debhelper-compat (= 13)
 Standards-Version: 4.7.0
 Rules-Requires-Root: no
-Homepage: https://github.com/ren_pingjing/DebPilot
+Homepage: https://github.com/jiujiujiur0000/DebPilot
 
 Package: debpilot
 Architecture: all

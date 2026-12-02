@@ -47,16 +47,6 @@ sudo apt update && sudo apt install debpilot
 sudo apt install ./debpilot_*_all.deb
 ```
 
-### 设为 `.deb` 文件默认打开方式
-
-安装软件包的流程中会自动询问（默认选中）是否将 DebPilot 注册为系统级 `.deb` 默认打开程序，卸载时会自动还原。
-
-如果安装前曾在文件管理器里手动指定过其他软件，系统级默认不会覆盖个人配置；打开 DebPilot 时界面顶部会提供一键 **“设为默认”** 按钮，也可手动执行一次：
-
-```bash
-xdg-mime default dev.debpilot.DebPilot.desktop application/vnd.debian.binary-package application/x-deb
-```
-
 ### 使用方式
 
 - **图形界面**：双击 `.deb` 文件，或运行 `debpilot [FILE.deb]` 后将安装包拖拽进窗口。

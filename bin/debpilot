@@ -40,7 +40,7 @@ except (ImportError, ValueError):
     GioUnix = None
 
 
-APP_VERSION = "0.4.2"
+APP_VERSION = "0.4.3"
 APP_ID = "dev.debpilot.DebPilot"
 DESKTOP_ID = f"{APP_ID}.desktop"
 DEB_MIME_TYPES = ("application/vnd.debian.binary-package", "application/x-deb")
@@ -152,9 +152,8 @@ THEME_SWATCH_CSS = """
     border-color: alpha(@accent_color, 0.75);
 }
 .theme-swatch:checked {
-    border-color: @accent_bg_color;
-    outline: 2px solid @accent_bg_color;
-    outline-offset: 2px;
+    border-color: @popover_bg_color;
+    box-shadow: 0 0 0 2px @accent_bg_color;
 }
 .theme-swatch.theme-system {
     background: linear-gradient(135deg, #f6f5f4 50%, #242424 50%);
@@ -171,6 +170,22 @@ THEME_SWATCH_CSS = """
     border-radius: 9999px;
     background: @accent_bg_color;
     color: @accent_fg_color;
+}
+.status-pill-muted {
+    padding: 3px 10px;
+    border-radius: 9999px;
+    background: alpha(currentColor, 0.08);
+    color: alpha(currentColor, 0.72);
+}
+button.menu-flat-item {
+    background: transparent;
+    box-shadow: none;
+}
+button.menu-flat-item:hover {
+    background: alpha(currentColor, 0.07);
+}
+button.menu-flat-item:active {
+    background: alpha(currentColor, 0.14);
 }
 """
 
@@ -1102,13 +1117,12 @@ class DebInstallerWindow(Adw.ApplicationWindow):
         )
         default_text, self.menu_default_subtitle = self._make_popover_row_text(_("Default .deb handler"))
 
-        self.menu_default_badge = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4, valign=Gtk.Align.CENTER)
+        self.menu_default_badge = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=5, valign=Gtk.Align.CENTER)
+        self.menu_default_badge.add_css_class("status-pill-muted")
         badge_icon = Gtk.Image.new_from_icon_name("emblem-ok-symbolic")
-        badge_icon.add_css_class("success")
+        badge_icon.set_pixel_size(12)
         self.menu_default_badge_label = Gtk.Label(label=_("Active"))
-        self.menu_default_badge_label.add_css_class("success")
         self.menu_default_badge_label.add_css_class("caption")
-        self.menu_default_badge_label.add_css_class("heading")
         self.menu_default_badge.append(badge_icon)
         self.menu_default_badge.append(self.menu_default_badge_label)
 
@@ -1132,6 +1146,7 @@ class DebInstallerWindow(Adw.ApplicationWindow):
         # Row 3: About DebPilot full-width flat button
         about_btn = Gtk.Button()
         about_btn.add_css_class("flat")
+        about_btn.add_css_class("menu-flat-item")
         about_inner = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8, margin_top=2, margin_bottom=2)
         about_inner.append(Gtk.Label(label=_("About DebPilot"), xalign=0, hexpand=True))
         about_icon = Gtk.Image.new_from_icon_name("help-about-symbolic")

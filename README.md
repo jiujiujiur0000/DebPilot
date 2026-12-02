@@ -20,7 +20,7 @@
 - **Live Progress & Transparent Logs**: Native `APT::Status-Fd` progress bar paired with a collapsible full output panel so every step stays clear and inspectable.
 - **Native Interactive Handling**: Renders `debconf` passthrough dialogs (EULA, select, multiselect, boolean, string, password), handles `/etc/` conffile conflict prompts with diff preview, and provides an interactive PTY input bar.
 - **Uninstall, Purge & One-Click Recovery**: Supports both package removal and complete configuration purge, plus one-click `dpkg --configure -a` repair, lock-holder identification, and source-refresh retries.
-- **Multilingual Support**: Automatically follows your system locale across 10 languages: English, 简体中文, 繁體中文, 日本語, 한국어, Français, Deutsch, Español, Русский, and Português (Brasil).
+- **Multilingual & Theme Support**: Automatically follows your system locale across 10 languages (English, 简体中文, 繁體中文, 日本語, 한국어, Français, Deutsch, Español, Русский, Português (Brasil)) with instant Light / Dark / Follow System appearance switching.
 
 ---
 

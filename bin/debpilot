@@ -40,7 +40,7 @@ except (ImportError, ValueError):
     GioUnix = None
 
 
-APP_VERSION = "0.4.1"
+APP_VERSION = "0.4.2"
 APP_ID = "dev.debpilot.DebPilot"
 DESKTOP_ID = f"{APP_ID}.desktop"
 DEB_MIME_TYPES = ("application/vnd.debian.binary-package", "application/x-deb")
@@ -134,6 +134,74 @@ def load_settings() -> dict:
         return data if isinstance(data, dict) else {}
     except (OSError, json.JSONDecodeError):
         return {}
+
+
+COLOR_SCHEMES = ("system", "light", "dark")
+_THEME_CSS_INSTALLED = False
+
+THEME_SWATCH_CSS = """
+.theme-swatch {
+    min-width: 28px;
+    min-height: 28px;
+    padding: 0;
+    border-radius: 9999px;
+    border: 1px solid alpha(currentColor, 0.22);
+    transition: outline-color 150ms ease, border-color 150ms ease;
+}
+.theme-swatch:hover {
+    border-color: alpha(@accent_color, 0.75);
+}
+.theme-swatch:checked {
+    border-color: @accent_bg_color;
+    outline: 2px solid @accent_bg_color;
+    outline-offset: 2px;
+}
+.theme-swatch.theme-system {
+    background: linear-gradient(135deg, #f6f5f4 50%, #242424 50%);
+}
+.theme-swatch.theme-light {
+    background: #ffffff;
+}
+.theme-swatch.theme-dark {
+    background: #242424;
+}
+.theme-check-dot {
+    min-width: 16px;
+    min-height: 16px;
+    border-radius: 9999px;
+    background: @accent_bg_color;
+    color: @accent_fg_color;
+}
+"""
+
+
+def _ensure_theme_css() -> None:
+    global _THEME_CSS_INSTALLED
+    if _THEME_CSS_INSTALLED:
+        return
+    display = Gdk.Display.get_default()
+    if display is None:
+        return
+    provider = Gtk.CssProvider()
+    if hasattr(provider, "load_from_string"):
+        provider.load_from_string(THEME_SWATCH_CSS)
+    else:
+        provider.load_from_data(THEME_SWATCH_CSS.encode("utf-8"))
+    Gtk.StyleContext.add_provider_for_display(display, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+    _THEME_CSS_INSTALLED = True
+
+
+def apply_color_scheme(scheme: str | None) -> str:
+    normalized = scheme if scheme in COLOR_SCHEMES else "system"
+    style_mgr = Adw.StyleManager.get_default()
+    if style_mgr is not None:
+        mapping = {
+            "system": Adw.ColorScheme.DEFAULT,
+            "light": Adw.ColorScheme.FORCE_LIGHT,
+            "dark": Adw.ColorScheme.FORCE_DARK,
+        }
+        style_mgr.set_color_scheme(mapping[normalized])
+    return normalized
 
 
 def save_settings(settings: dict) -> None:
@@ -905,8 +973,11 @@ class DebInstallerWindow(Adw.ApplicationWindow):
         self.banner_action_kind = ""
         self.conffile_prompt_open = False
         self._load_seq = 0
-        self.auto_update_before_install = bool(load_settings().get("auto_update_before_install", False))
+        settings = load_settings()
+        self.auto_update_before_install = bool(settings.get("auto_update_before_install", False))
+        self.color_scheme = apply_color_scheme(settings.get("color_scheme", "system"))
 
+        _ensure_theme_css()
         self.connect("close-request", self._on_close_request)
         self._setup_actions()
         self._build_ui()
@@ -918,6 +989,26 @@ class DebInstallerWindow(Adw.ApplicationWindow):
         else:
             self.stack.set_visible_child_name("empty")
 
+    @staticmethod
+    def _make_popover_row_text(title: str, subtitle: str = "") -> tuple[Gtk.Box, Gtk.Label]:
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True, valign=Gtk.Align.CENTER)
+        title_lbl = Gtk.Label(label=title, xalign=0)
+        title_lbl.add_css_class("heading")
+        sub_lbl = Gtk.Label(label=subtitle, xalign=0)
+        sub_lbl.add_css_class("dim-label")
+        sub_lbl.add_css_class("caption")
+        box.append(title_lbl)
+        box.append(sub_lbl)
+        return box, sub_lbl
+
+    @staticmethod
+    def _color_scheme_labels() -> dict[str, str]:
+        return {
+            "system": _("Follow system"),
+            "light": _("Light"),
+            "dark": _("Dark"),
+        }
+
     def _build_menu_popover(self) -> Gtk.Popover:
         popover = Gtk.Popover()
         container = Gtk.Box(
@@ -927,10 +1018,56 @@ class DebInstallerWindow(Adw.ApplicationWindow):
             margin_bottom=8,
             margin_start=8,
             margin_end=8,
-            width_request=300,
+            width_request=308,
         )
 
-        # Row 1: Refresh APT sources toggle with real Gtk.Switch
+        # Row 1: Appearance / color scheme selector (Follow system / Light / Dark)
+        theme_row = Gtk.Box(
+            orientation=Gtk.Orientation.HORIZONTAL,
+            spacing=12,
+            margin_top=6,
+            margin_bottom=6,
+            margin_start=12,
+            margin_end=12,
+        )
+        theme_text, self.menu_theme_subtitle = self._make_popover_row_text(_("Appearance"))
+        swatches_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8, valign=Gtk.Align.CENTER)
+
+        self.theme_buttons: dict[str, Gtk.ToggleButton] = {}
+        self.theme_check_dots: dict[str, Gtk.Widget] = {}
+        scheme_labels = self._color_scheme_labels()
+        first_btn: Gtk.ToggleButton | None = None
+        for scheme, css_cls in (("system", "theme-system"), ("light", "theme-light"), ("dark", "theme-dark")):
+            btn = Gtk.ToggleButton(tooltip_text=scheme_labels[scheme], valign=Gtk.Align.CENTER)
+            btn.add_css_class("theme-swatch")
+            btn.add_css_class(css_cls)
+            if first_btn is None:
+                first_btn = btn
+            else:
+                btn.set_group(first_btn)
+
+            dot = Gtk.Box(valign=Gtk.Align.CENTER, halign=Gtk.Align.CENTER)
+            dot.add_css_class("theme-check-dot")
+            icon = Gtk.Image.new_from_icon_name("object-select-symbolic")
+            icon.set_pixel_size(11)
+            dot.append(icon)
+            btn.set_child(dot)
+
+            btn.set_active(scheme == self.color_scheme)
+            dot.set_visible(scheme == self.color_scheme)
+            btn.connect("toggled", self._on_theme_button_toggled, scheme)
+            self.theme_buttons[scheme] = btn
+            self.theme_check_dots[scheme] = dot
+            swatches_box.append(btn)
+
+        self.menu_theme_subtitle.set_text(scheme_labels.get(self.color_scheme, scheme_labels["system"]))
+        theme_row.append(theme_text)
+        theme_row.append(swatches_box)
+        container.append(theme_row)
+
+        container.append(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL, margin_top=4, margin_bottom=4, margin_start=6, margin_end=6))
+
+        # Row 2: Refresh APT sources toggle with real Gtk.Switch
         refresh_row = Gtk.Box(
             orientation=Gtk.Orientation.HORIZONTAL,
             spacing=16,
@@ -939,14 +1076,9 @@ class DebInstallerWindow(Adw.ApplicationWindow):
             margin_start=12,
             margin_end=12,
         )
-        refresh_text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True, valign=Gtk.Align.CENTER)
-        refresh_title = Gtk.Label(label=_("Refresh APT sources"), xalign=0)
-        refresh_title.add_css_class("heading")
-        refresh_sub = Gtk.Label(label=_("Run apt update before installing"), xalign=0)
-        refresh_sub.add_css_class("dim-label")
-        refresh_sub.add_css_class("caption")
-        refresh_text.append(refresh_title)
-        refresh_text.append(refresh_sub)
+        refresh_text, _refresh_sub = self._make_popover_row_text(
+            _("Refresh APT sources"), _("Run apt update before installing")
+        )
 
         self.auto_update_switch = Gtk.Switch(
             active=self.auto_update_before_install,
@@ -959,7 +1091,7 @@ class DebInstallerWindow(Adw.ApplicationWindow):
 
         container.append(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL, margin_top=4, margin_bottom=4, margin_start=6, margin_end=6))
 
-        # Row 2: Default .deb handler status + action button
+        # Row 3: Default .deb handler status + action button
         default_row = Gtk.Box(
             orientation=Gtk.Orientation.HORIZONTAL,
             spacing=12,
@@ -968,14 +1100,7 @@ class DebInstallerWindow(Adw.ApplicationWindow):
             margin_start=12,
             margin_end=12,
         )
-        default_text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True, valign=Gtk.Align.CENTER)
-        default_title = Gtk.Label(label=_("Default .deb handler"), xalign=0)
-        default_title.add_css_class("heading")
-        self.menu_default_subtitle = Gtk.Label(xalign=0)
-        self.menu_default_subtitle.add_css_class("dim-label")
-        self.menu_default_subtitle.add_css_class("caption")
-        default_text.append(default_title)
-        default_text.append(self.menu_default_subtitle)
+        default_text, self.menu_default_subtitle = self._make_popover_row_text(_("Default .deb handler"))
 
         self.menu_default_badge = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4, valign=Gtk.Align.CENTER)
         badge_icon = Gtk.Image.new_from_icon_name("emblem-ok-symbolic")
@@ -1537,9 +1662,37 @@ class DebInstallerWindow(Adw.ApplicationWindow):
         self.auto_update_action.connect("change-state", self._on_auto_update_changed)
         self.add_action(self.auto_update_action)
 
+        self.color_scheme_action = Gio.SimpleAction.new_stateful(
+            "color-scheme",
+            GLib.VariantType.new("s"),
+            GLib.Variant.new_string(self.color_scheme),
+        )
+        self.color_scheme_action.connect("change-state", self._on_color_scheme_action_changed)
+        self.add_action(self.color_scheme_action)
+
         about_action = Gio.SimpleAction.new("about", None)
         about_action.connect("activate", self._on_about_activated)
         self.add_action(about_action)
+
+    def _on_theme_button_toggled(self, btn: Gtk.ToggleButton, scheme: str) -> None:
+        if btn.get_active() and scheme != self.color_scheme:
+            self.color_scheme_action.change_state(GLib.Variant.new_string(scheme))
+
+    def _on_color_scheme_action_changed(self, action: Gio.SimpleAction, value: GLib.Variant) -> None:
+        normalized = apply_color_scheme(value.get_string())
+        action.set_state(GLib.Variant.new_string(normalized))
+        self.color_scheme = normalized
+        if hasattr(self, "theme_buttons"):
+            labels = self._color_scheme_labels()
+            for key, btn in self.theme_buttons.items():
+                is_active = key == normalized
+                if btn.get_active() != is_active:
+                    btn.set_active(is_active)
+                self.theme_check_dots[key].set_visible(is_active)
+            self.menu_theme_subtitle.set_text(labels.get(normalized, labels["system"]))
+        settings = load_settings()
+        settings["color_scheme"] = normalized
+        save_settings(settings)
 
     def _on_auto_update_switch_toggled(self, switch: Gtk.Switch, _pspec) -> None:
         active = bool(switch.get_active())
@@ -2015,6 +2168,11 @@ class DebInstallerApp(Adw.Application):
             application_id=APP_ID,
             flags=Gio.ApplicationFlags.HANDLES_OPEN,
         )
+
+    def do_startup(self) -> None:
+        Adw.Application.do_startup(self)
+        _ensure_theme_css()
+        apply_color_scheme(load_settings().get("color_scheme", "system"))
 
     def do_activate(self) -> None:
         win = self.props.active_window or DebInstallerWindow(self)

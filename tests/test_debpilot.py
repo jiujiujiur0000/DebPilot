@@ -535,7 +535,7 @@ print "PERL_OK:$cap:$go_ret:$gval\n";
 )
 class TestDebPilotGUI(unittest.TestCase):
     def test_gui_dialogs_and_diagnostics(self) -> None:
-        from gi.repository import Gio, GLib
+        from gi.repository import Adw, Gio, GLib
 
         gui.set_language("C")
         app = gui.DebInstallerApp()
@@ -751,6 +751,22 @@ class TestDebPilotGUI(unittest.TestCase):
 
                             win._refresh_default_handler_prompt()
                             self.assertFalse(win.default_revealer.get_reveal_child())
+
+                        # Theme switcher updates Adw.StyleManager, UI badges/subtitles, and settings.json
+                        style_mgr = Adw.StyleManager.get_default()
+                        win.theme_buttons["dark"].set_active(True)
+                        self.assertEqual(win.color_scheme, "dark")
+                        self.assertEqual(gui.load_settings().get("color_scheme"), "dark")
+                        self.assertEqual(win.menu_theme_subtitle.get_text(), "Dark")
+                        self.assertEqual(style_mgr.get_color_scheme(), Adw.ColorScheme.FORCE_DARK)
+
+                        win.color_scheme_action.change_state(GLib.Variant.new_string("light"))
+                        self.assertTrue(win.theme_buttons["light"].get_active())
+                        self.assertEqual(win.menu_theme_subtitle.get_text(), "Light")
+                        self.assertEqual(style_mgr.get_color_scheme(), Adw.ColorScheme.FORCE_LIGHT)
+
+                        win.theme_buttons["system"].set_active(True)
+                        self.assertEqual(style_mgr.get_color_scheme(), Adw.ColorScheme.DEFAULT)
 
                         # Auto-update menu switch syncs with action, persists, and upgrades install action
                         win.auto_update_action.change_state(GLib.Variant.new_boolean(False))

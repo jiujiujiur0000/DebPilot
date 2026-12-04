@@ -611,10 +611,10 @@ def main() -> int:
     env.setdefault("LANG", "C.UTF-8")
 
     if action == "repair-dpkg":
-        emit({"type": "phase", "text": _("Repairing interrupted dpkg configuration (dpkg --configure -a)...")})
+        emit({"type": "phase", "stage": "repair", "text": _("Repairing interrupted dpkg configuration (dpkg --configure -a)...")})
         rc, log_text = run_cmd(["dpkg", "--configure", "-a"], env, use_status_fd=False)
         if rc == 0:
-            emit({"type": "phase", "text": _("Checking and repairing broken dependencies (apt-get install -f)...")})
+            emit({"type": "phase", "stage": "repair", "text": _("Checking and repairing broken dependencies (apt-get install -f)...")})
             rc, log_more = run_cmd(["apt-get", "install", "-f", "-y"], env, use_status_fd=True)
             log_text += "\n" + log_more
         emit_diagnostics(rc, log_text)
@@ -635,14 +635,14 @@ def main() -> int:
             return 2
 
         if action.startswith("update-"):
-            emit({"type": "phase", "text": _("Updating package index (apt-get update)...")})
+            emit({"type": "phase", "stage": "update", "text": _("Updating package index (apt-get update)...")})
             rc, log_text = run_cmd(["apt-get", "update"], env, use_status_fd=True)
             if rc != 0:
                 emit_diagnostics(rc, log_text)
                 emit({"type": "exit", "code": rc})
                 return rc
 
-        emit({"type": "phase", "text": _("Installing package...")})
+        emit({"type": "phase", "stage": "install", "text": _("Installing package...")})
         args = ["apt-get", "install", "-y"]
         if action in ("reinstall", "update-reinstall"):
             args.append("--reinstall")
@@ -661,10 +661,10 @@ def main() -> int:
             emit({"type": "exit", "code": 2})
             return 2
         if action == "purge":
-            emit({"type": "phase", "text": _("Purging package and configuration files ({pkg})...").format(pkg=target)})
+            emit({"type": "phase", "stage": "remove", "text": _("Purging package and configuration files ({pkg})...").format(pkg=target)})
             cmd = ["apt-get", "purge", "-y", target]
         else:
-            emit({"type": "phase", "text": _("Removing package {pkg}...").format(pkg=target)})
+            emit({"type": "phase", "stage": "remove", "text": _("Removing package {pkg}...").format(pkg=target)})
             cmd = ["apt-get", "remove", "-y", target]
         rc, log_text = run_cmd(cmd, env, use_status_fd=True)
         emit_diagnostics(rc, log_text)

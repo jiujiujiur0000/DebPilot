@@ -39,16 +39,18 @@ def build_test_deb(
     version: str = "1.2.3",
     files: dict[str, bytes] | None = None,
     symlinks: dict[str, str] | None = None,
+    installed_size: int | None = 16,
 ) -> Path:
     pkg_root = Path(tmpdir) / f"{package}_{version}"
     (pkg_root / "DEBIAN").mkdir(parents=True, exist_ok=True)
     (pkg_root / "usr" / "bin").mkdir(parents=True, exist_ok=True)
+    size_line = f"Installed-Size: {installed_size}\n" if installed_size is not None else ""
     (pkg_root / "DEBIAN" / "control").write_text(
         f"Package: {package}\n"
         f"Version: {version}\n"
         "Architecture: all\n"
         "Maintainer: Tester <test@example.com>\n"
-        "Installed-Size: 16\n"
+        f"{size_line}"
         "Description: Short summary line\n"
         " Extended details line\n",
         encoding="utf-8",
@@ -186,6 +188,21 @@ print "PERL_OK:$cap:$go_ret:$gval\n";
             self.assertEqual(info.summary, "Short summary line")
             self.assertEqual(info.description, "Extended details line")
             self.assertEqual(info.relation, "new")
+            self.assertTrue(info.installed_size_known)
+            self.assertEqual(info.installed_size_bytes, 16 * 1024)
+
+            no_size_deb = build_test_deb(
+                tmpdir,
+                package="no-size-pkg",
+                installed_size=None,
+                files={"usr/share/no-size/blob.bin": b"x" * 4096},
+            )
+            no_size_info = gui.inspect_deb(str(no_size_deb))
+            self.assertFalse(no_size_info.installed_size_known)
+            self.assertIsNone(no_size_info.installed_size_bytes)
+            icon, unpacked = gui.inspect_deb_payload(str(no_size_deb), "no-size-pkg")
+            self.assertIsNone(icon)
+            self.assertEqual(unpacked, 4096)
 
     def test_parse_deb_description_and_simulate_excludes_self(self) -> None:
         # Single-line description should not duplicate into extended description
@@ -461,6 +478,12 @@ print "PERL_OK:$cap:$go_ret:$gval\n";
                 helper.set_language(lang)
                 self.assertNotEqual(gui._("Install"), "Install", f"{lang} missing 'Install'")
                 self.assertNotEqual(gui._("Uninstall Only"), "Uninstall Only", f"{lang} missing 'Uninstall Only'")
+                self.assertNotEqual(gui._("Completed"), "Completed", f"{lang} missing 'Completed'")
+                self.assertNotEqual(
+                    gui._("Refreshing package sources: {msg}"),
+                    "Refreshing package sources: {msg}",
+                    f"{lang} missing 'Refreshing package sources'",
+                )
                 self.assertNotEqual(helper._("Unknown process"), "Unknown process", f"{lang} missing helper msg")
 
             env_en = os.environ.copy()
@@ -861,6 +884,92 @@ class TestDebPilotGUI(unittest.TestCase):
                         self.assertEqual(win.remove_btn.get_label(), "Uninstall")
                         win.language_dropdown.set_selected(gui.SUPPORTED_LANG_CODES.index("system"))
                         gui.set_language("C")
+
+                        # Missing Installed-Size falls back cleanly to scanned payload size
+                        missing_size_info = gui.DebInfo(
+                            path="/tmp/nosize.deb",
+                            package="nosize-app",
+                            version="1.0.0",
+                            arch="amd64",
+                            maintainer="Tester",
+                            homepage="",
+                            installed_size="Unknown",
+                            file_size="1.0 MB",
+                            summary="No size package",
+                            description="",
+                            depends="",
+                            installed_size_bytes=None,
+                            installed_size_known=False,
+                            installed_size_estimated=False,
+                        )
+                        win.deb_info = missing_size_info
+                        win._load_seq += 1
+                        win._render_info(missing_size_info)
+                        self.assertIn("Unknown", win.row_size.get_subtitle())
+                        win._on_payload_scanned(win._load_seq, "/tmp/nosize.deb", None, 2 * 1024 * 1024)
+                        self.assertTrue(win.deb_info.installed_size_estimated)
+                        self.assertIn("~2.0 MB", win.row_size.get_subtitle())
+                        gui.set_language("zh_CN")
+                        win._render_info(missing_size_info)
+                        self.assertIn("约 2.0 MB", win.row_size.get_subtitle())
+                        gui.set_language("C")
+
+                        # APT stage tracking (update dlstatus vs dependency dlstatus vs pmstatus) & Option A status card
+                        win.last_action = "update-install"
+                        win.last_target = "/tmp/nosize.deb"
+                        win._set_busy(True)
+                        self.assertTrue(win.progress_box.get_visible())
+                        self.assertTrue(win.progress_spinner.get_visible())
+                        self.assertTrue(win.progress_bar.get_visible())
+                        self.assertAlmostEqual(win.progress_bar.get_fraction(), 0.0, places=3)
+                        self.assertFalse(win.progress_pct_label.get_visible())
+                        self.assertFalse(win.progress_close_btn.get_visible())
+
+                        win._handle_helper_msg({"type": "phase", "stage": "update", "text": "Updating sources..."})
+                        self.assertAlmostEqual(win.progress_bar.get_fraction(), 0.0, places=3)
+                        win._parse_apt_status("dlstatus:alreadydownloaded:50.0:InRelease")
+                        self.assertIn("Refreshing package sources", win.progress_label.get_text())
+                        self.assertAlmostEqual(win.progress_bar.get_fraction(), 0.125, places=3)
+
+                        win._handle_helper_msg({"type": "phase", "stage": "install", "text": "Installing package..."})
+                        self.assertAlmostEqual(win.progress_bar.get_fraction(), 0.25, places=3)
+                        win._parse_apt_status("dlstatus:alreadydownloaded:100.0:libdemo.deb")
+                        self.assertIn("Downloading dependencies", win.progress_label.get_text())
+                        self.assertAlmostEqual(win.progress_bar.get_fraction(), 0.50, places=3)
+                        win._parse_apt_status("pmstatus:nosize-app:76.0:Installed nosize-app")
+                        self.assertEqual(win.progress_label.get_text(), "Installed nosize-app")
+                        self.assertAlmostEqual(win.progress_bar.get_fraction(), 0.88, places=3)
+
+                        with mock.patch.object(win, "_refresh_default_handler_prompt"):
+                            win._on_action_finished(0)
+                            self.assertEqual(win.progress_mode, "finishing")
+                            self.assertTrue(win.progress_bar.get_visible())
+                            max_seen_frac = win.progress_bar.get_fraction()
+                            ctx = GLib.MainContext.default()
+                            deadline = time.monotonic() + 2.0
+                            while win.progress_mode == "finishing" and time.monotonic() < deadline:
+                                ctx.iteration(True)
+                                if win.progress_bar.get_visible():
+                                    max_seen_frac = max(max_seen_frac, win.progress_bar.get_fraction())
+                        self.assertAlmostEqual(max_seen_frac, 1.0, places=3)
+                        self.assertEqual(win.progress_mode, "success")
+                        self.assertTrue(win.progress_box.has_css_class("status-success"))
+                        self.assertFalse(win.progress_bar.get_visible())
+                        self.assertFalse(win.progress_spinner.get_visible())
+                        self.assertTrue(win.progress_icon.get_visible())
+                        self.assertTrue(win.progress_close_btn.get_visible())
+                        self.assertEqual(win.progress_label.get_text(), "Completed")
+
+                        win.progress_close_btn.emit("clicked")
+                        self.assertEqual(win.progress_mode, "hidden")
+                        self.assertFalse(win.progress_box.get_visible())
+
+                        win._set_busy(True)
+                        win._on_action_finished(100)
+                        self.assertEqual(win.progress_mode, "error")
+                        self.assertTrue(win.progress_box.has_css_class("status-error"))
+                        self.assertFalse(win.progress_bar.get_visible())
+                        self.assertIn("Failed", win.progress_label.get_text())
 
                 about_dlg = win._build_about_dialog()
                 self.assertEqual(about_dlg.get_application_name(), "DebPilot")

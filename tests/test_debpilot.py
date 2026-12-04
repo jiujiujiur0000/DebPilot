@@ -656,7 +656,7 @@ class TestDebPilotGUI(unittest.TestCase):
                 win.deb_info = installed_info
                 win._render_info(installed_info)
                 self.assertEqual(win.status_badge.get_text(), "Same Version")
-                self.assertEqual(win.row_version.get_subtitle(), "1.0.0")
+                self.assertIn("1.0.0", win.row_version.get_subtitle())
                 self.assertTrue(win.desc_group.get_visible())
                 self.assertTrue(win.remove_btn.get_visible())
                 self.assertEqual(win.remove_btn.get_label(), "Uninstall")
@@ -679,7 +679,8 @@ class TestDebPilotGUI(unittest.TestCase):
                 )
                 win._render_info(upgrade_info)
                 self.assertEqual(win.status_badge.get_text(), "Upgrade")
-                self.assertEqual(win.row_version.get_subtitle(), "1.31.0-pre → 1.32.0-pre")
+                self.assertIn("1.31.0-pre", win.row_version.get_subtitle())
+                self.assertIn("1.32.0-pre", win.row_version.get_subtitle())
 
                 # When extended description is empty, desc_group hides to avoid repeating summary
                 single_line_info = gui.DebInfo(

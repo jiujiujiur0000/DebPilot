@@ -40,7 +40,7 @@ except (ImportError, ValueError):
     GioUnix = None
 
 
-APP_VERSION = "0.4.6"
+APP_VERSION = "0.4.7"
 APP_ID = "dev.debpilot.DebPilot"
 DESKTOP_ID = f"{APP_ID}.desktop"
 DEB_MIME_TYPES = ("application/vnd.debian.binary-package", "application/x-deb")
@@ -1332,18 +1332,15 @@ class DebInstallerWindow(Adw.ApplicationWindow):
         self._set_hero_icon(None)
         hero_box.append(self.hero_icon)
 
-        title_col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, hexpand=True)
-        top_line = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        title_col = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL,
+            spacing=4,
+            hexpand=True,
+            valign=Gtk.Align.CENTER,
+        )
         self.pkg_title = Gtk.Label(xalign=0, wrap=True)
         self.pkg_title.add_css_class("title-2")
-        top_line.append(self.pkg_title)
-
-        self.status_badge = Gtk.Label()
-        self.status_badge.add_css_class("status-tag")
-        self.status_badge.set_single_line_mode(True)
-        self.status_badge.set_valign(Gtk.Align.CENTER)
-        top_line.append(self.status_badge)
-        title_col.append(top_line)
+        title_col.append(self.pkg_title)
 
         self.pkg_summary = Gtk.Label(xalign=0, wrap=True)
         self.pkg_summary.add_css_class("dim-label")
@@ -1380,6 +1377,12 @@ class DebInstallerWindow(Adw.ApplicationWindow):
         # Package info group
         self.info_group = Adw.PreferencesGroup(title=esc(_("Package Information")))
         self.row_version = self._make_info_row(_("Version"))
+        self.row_version.add_css_class("numeric")
+        self.status_badge = Gtk.Label()
+        self.status_badge.add_css_class("status-tag")
+        self.status_badge.set_single_line_mode(True)
+        self.status_badge.set_valign(Gtk.Align.CENTER)
+        self.row_version.add_suffix(self.status_badge)
         self.row_arch = self._make_info_row(_("Architecture"))
         self.row_size = self._make_info_row(_("Size"))
         self.row_maintainer = self._make_info_row(_("Maintainer"))
@@ -1655,15 +1658,17 @@ class DebInstallerWindow(Adw.ApplicationWindow):
                 if info.installed_version
                 else _("{version} (residual config files present)").format(version=info.version)
             )
+            ver_markup = esc(ver_text)
         elif info.relation in ("upgrade", "downgrade") and info.installed_version:
-            ver_text = f"{info.installed_version} → {info.version}"
+            ver_markup = f"{esc(info.installed_version)}  →  <span weight='semibold'>{esc(info.version)}</span>"
         elif info.relation == "partial" and info.installed_version:
             ver_text = _("{version} (installed: {installed})").format(
                 version=info.version, installed=info.installed_version
             )
+            ver_markup = esc(ver_text)
         else:
-            ver_text = info.version
-        self.row_version.set_subtitle(esc(ver_text))
+            ver_markup = f"<span weight='semibold'>{esc(info.version)}</span>"
+        self.row_version.set_subtitle(ver_markup)
         self.row_arch.set_subtitle(esc(info.arch))
         self.row_size.set_subtitle(
             esc(_("Package {file_size}  /  Installed {inst_size}").format(

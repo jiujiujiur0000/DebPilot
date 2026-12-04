@@ -1,3 +1,11 @@
+debpilot (0.4.7-1) unstable; urgency=medium
+
+  * Move package status pill to the Version row suffix so the Hero header stays
+    minimal, and emphasize the target version with tabular-numeral semibold
+    typography.
+
+ -- ren_pingjing <1458858779@qq.com>  Fri, 04 Dec 2026 13:32:00 +0800
+
 debpilot (0.4.6-1) unstable; urgency=medium
 
   * Replace verbose status text next to package title with a compact semantic

@@ -40,7 +40,7 @@ except (ImportError, ValueError):
     GioUnix = None
 
 
-APP_VERSION = "0.4.7"
+APP_VERSION = "0.4.8"
 APP_ID = "dev.debpilot.DebPilot"
 DESKTOP_ID = f"{APP_ID}.desktop"
 DEB_MIME_TYPES = ("application/vnd.debian.binary-package", "application/x-deb")
@@ -198,10 +198,10 @@ THEME_SWATCH_CSS = """
     color: alpha(currentColor, 0.72);
 }
 .status-tag {
-    padding: 2px 9px;
+    padding: 1px 8px;
     border-radius: 9999px;
     font-weight: 600;
-    font-size: 0.82em;
+    font-size: 0.78em;
 }
 .status-tag.tag-accent {
     background: alpha(@accent_color, 0.13);
@@ -1376,13 +1376,34 @@ class DebInstallerWindow(Adw.ApplicationWindow):
 
         # Package info group
         self.info_group = Adw.PreferencesGroup(title=esc(_("Package Information")))
-        self.row_version = self._make_info_row(_("Version"))
+        self.row_version = Adw.PreferencesRow(activatable=False)
         self.row_version.add_css_class("numeric")
-        self.status_badge = Gtk.Label()
+        ver_header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, valign=Gtk.Align.CENTER)
+        ver_header.add_css_class("header")
+        ver_title_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True, valign=Gtk.Align.CENTER)
+        ver_title_box.add_css_class("title")
+
+        ver_title_line = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        ver_title_lbl = Gtk.Label(label=_("Version"), xalign=0, valign=Gtk.Align.CENTER)
+        ver_title_lbl.add_css_class("title")
+        self.status_badge = Gtk.Label(valign=Gtk.Align.CENTER)
         self.status_badge.add_css_class("status-tag")
         self.status_badge.set_single_line_mode(True)
-        self.status_badge.set_valign(Gtk.Align.CENTER)
-        self.row_version.add_suffix(self.status_badge)
+        ver_title_line.append(ver_title_lbl)
+        ver_title_line.append(self.status_badge)
+
+        self.row_version_subtitle = Gtk.Label(
+            xalign=0,
+            wrap=True,
+            selectable=True,
+            use_markup=True,
+        )
+        self.row_version_subtitle.add_css_class("subtitle")
+        ver_title_box.append(ver_title_line)
+        ver_title_box.append(self.row_version_subtitle)
+        ver_header.append(ver_title_box)
+        self.row_version.set_child(ver_header)
+
         self.row_arch = self._make_info_row(_("Architecture"))
         self.row_size = self._make_info_row(_("Size"))
         self.row_maintainer = self._make_info_row(_("Maintainer"))
@@ -1668,7 +1689,7 @@ class DebInstallerWindow(Adw.ApplicationWindow):
             ver_markup = esc(ver_text)
         else:
             ver_markup = f"<span weight='semibold'>{esc(info.version)}</span>"
-        self.row_version.set_subtitle(ver_markup)
+        self.row_version_subtitle.set_markup(ver_markup)
         self.row_arch.set_subtitle(esc(info.arch))
         self.row_size.set_subtitle(
             esc(_("Package {file_size}  /  Installed {inst_size}").format(

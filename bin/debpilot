@@ -40,7 +40,7 @@ except (ImportError, ValueError):
     GioUnix = None
 
 
-APP_VERSION = "0.4.5"
+APP_VERSION = "0.4.6"
 APP_ID = "dev.debpilot.DebPilot"
 DESKTOP_ID = f"{APP_ID}.desktop"
 DEB_MIME_TYPES = ("application/vnd.debian.binary-package", "application/x-deb")
@@ -194,6 +194,28 @@ THEME_SWATCH_CSS = """
 .status-pill-muted {
     padding: 3px 10px;
     border-radius: 9999px;
+    background: alpha(currentColor, 0.08);
+    color: alpha(currentColor, 0.72);
+}
+.status-tag {
+    padding: 2px 9px;
+    border-radius: 9999px;
+    font-weight: 600;
+    font-size: 0.82em;
+}
+.status-tag.tag-accent {
+    background: alpha(@accent_color, 0.13);
+    color: @accent_color;
+}
+.status-tag.tag-success {
+    background: alpha(@success_color, 0.12);
+    color: @success_color;
+}
+.status-tag.tag-warning {
+    background: alpha(@warning_color, 0.15);
+    color: @warning_color;
+}
+.status-tag.tag-neutral {
     background: alpha(currentColor, 0.08);
     color: alpha(currentColor, 0.72);
 }
@@ -1317,7 +1339,8 @@ class DebInstallerWindow(Adw.ApplicationWindow):
         top_line.append(self.pkg_title)
 
         self.status_badge = Gtk.Label()
-        self.status_badge.add_css_class("caption-heading")
+        self.status_badge.add_css_class("status-tag")
+        self.status_badge.set_single_line_mode(True)
         self.status_badge.set_valign(Gtk.Align.CENTER)
         top_line.append(self.status_badge)
         title_col.append(top_line)
@@ -1595,24 +1618,18 @@ class DebInstallerWindow(Adw.ApplicationWindow):
         self.pkg_summary.set_text(info.summary)
 
         badge_map = {
-            "new": (_("New Install"), "accent"),
-            "upgrade": (
-                _("Upgrade ({installed} → {version})").format(installed=info.installed_version, version=info.version),
-                "success",
-            ),
-            "same": (_("Same Version Installed"), "dim-label"),
-            "downgrade": (
-                _("Downgrade ({installed} → {version})").format(installed=info.installed_version, version=info.version),
-                "warning",
-            ),
-            "partial": (_("Broken / Partial ({status})").format(status=info.installed_status), "warning"),
-            "rc": (_("Removed (Residual Config)"), "warning"),
+            "new": (_("New Install"), "tag-accent"),
+            "upgrade": (_("Upgrade"), "tag-success"),
+            "same": (_("Same Version"), "tag-neutral"),
+            "downgrade": (_("Downgrade"), "tag-warning"),
+            "partial": (_("Needs Repair"), "tag-warning"),
+            "rc": (_("Residual Config"), "tag-warning"),
         }
-        badge_text, css_cls = badge_map.get(info.relation, (_("Unknown"), "dim-label"))
-        for cls in ("accent", "success", "warning", "dim-label"):
+        badge_text, css_cls = badge_map.get(info.relation, (_("Unknown"), "tag-neutral"))
+        for cls in ("tag-accent", "tag-success", "tag-warning", "tag-neutral"):
             self.status_badge.remove_css_class(cls)
         self.status_badge.add_css_class(css_cls)
-        self.status_badge.set_text(f"·  {badge_text}")
+        self.status_badge.set_text(badge_text)
 
         btn_labels = {
             "new": _("Install Package"),
@@ -1638,7 +1655,9 @@ class DebInstallerWindow(Adw.ApplicationWindow):
                 if info.installed_version
                 else _("{version} (residual config files present)").format(version=info.version)
             )
-        elif info.installed_version:
+        elif info.relation in ("upgrade", "downgrade") and info.installed_version:
+            ver_text = f"{info.installed_version} → {info.version}"
+        elif info.relation == "partial" and info.installed_version:
             ver_text = _("{version} (installed: {installed})").format(
                 version=info.version, installed=info.installed_version
             )

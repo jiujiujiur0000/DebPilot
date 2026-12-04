@@ -1,3 +1,10 @@
+debpilot (0.4.6-1) unstable; urgency=medium
+
+  * Replace verbose status text next to package title with a compact semantic
+    pill badge and show concise "old -> new" version transition in Version row.
+
+ -- ren_pingjing <1458858779@qq.com>  Fri, 04 Dec 2026 13:25:00 +0800
+
 debpilot (0.4.5-1) unstable; urgency=medium
 
   * Add in-app Language selector (Follow system + all 10 supported locales)
